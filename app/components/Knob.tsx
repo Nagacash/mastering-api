@@ -40,7 +40,8 @@ export default function Knob({ label, hint, value, resetTo, onChange }: Props) {
         onPointerCancel={() => (drag.current = null)}
         onDoubleClick={() => onChange(resetTo)}
         onKeyDown={(e) => {
-          const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+          const steps: Record<string, number> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
+          const step = steps[e.key];
           if (step) set(value + step);
           else if (e.key === 'Home') onChange(0);
           else if (e.key === 'End') onChange(100);
