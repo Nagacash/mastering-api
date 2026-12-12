@@ -202,7 +202,7 @@ export function limit(ch: Float32Array[], sr: number, ceiling: number, releaseMs
 export function processAudio(input: Float32Array[], sr: number, p: ResolvedParams): Float32Array[] {
   const m = p.macros;
   const inGain = toLin(p.inputGainDb);
-  let ch = input.map((c) => c.map((v) => v * inGain));
+  let ch: Float32Array[] = input.map((c) => c.map((v) => v * inGain));
 
   // Tone: bass shelf (100 Hz, +/-6 dB) and mid bell (1 kHz, +/-3 dB).
   const bassDb = ((m.bass - 50) / 50) * 6;
