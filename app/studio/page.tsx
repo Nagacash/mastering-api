@@ -182,7 +182,7 @@ export default function Studio() {
   onWorkerRef.current = onWorker;
 
   useEffect(() => {
-    const worker = new Worker(new URL('../lib/master.worker.ts', import.meta.url));
+    const worker = new Worker(new URL('../../lib/master.worker.ts', import.meta.url));
     worker.onmessage = (e: MessageEvent<FromWorker>) => onWorkerRef.current(e.data);
     workerRef.current = worker;
     return () => {
