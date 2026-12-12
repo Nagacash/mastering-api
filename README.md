@@ -14,7 +14,7 @@ Audio mastering studio and developer API. Next.js (App Router, TypeScript) on Ne
 
 ## With Supabase
 
-- **Supabase** (when configured): saved jobs, signed uploads up to 50 MB (`MAX_UPLOAD_BYTES`), sign-in by email link, API key dashboard. Run `supabase/migrations/0001_init.sql`, then `0002_app.sql`, and add your site URL under Authentication → URL Configuration. New accounts get 10 minutes (`SIGNUP_MINUTES`).
+- **Supabase** (when configured): saved jobs, signed uploads up to 50 MB (`MAX_UPLOAD_BYTES`), sign-in with Clerk (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`), API key dashboard. Run `supabase/migrations/0001_init.sql`, then `0002_app.sql`, `0003_retention.sql` and `0004_clerk.sql`. New accounts get 10 minutes (`SIGNUP_MINUTES`).
 
 Without the Supabase env vars the API keeps data in memory, which does not survive restarts.
 

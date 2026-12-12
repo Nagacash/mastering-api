@@ -33,9 +33,9 @@ export default function Stage({ analyser, color }: { analyser: AnalyserNode | nu
     scene.add(bars);
 
     const record = new THREE.Group();
-    const vinyl = new THREE.MeshStandardMaterial({ color: 0x17141f, metalness: 0.85, roughness: 0.32 });
+    const vinyl = new THREE.MeshStandardMaterial({ color: 0x2b2550, metalness: 0.85, roughness: 0.32 });
     record.add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.14, 96), vinyl));
-    const groove = new THREE.MeshStandardMaterial({ color: 0x3a3450, metalness: 0.9, roughness: 0.25 });
+    const groove = new THREE.MeshStandardMaterial({ color: 0x8d7fd6, metalness: 0.9, roughness: 0.25 });
     for (let r = 1.25; r < 2.9; r += 0.2) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.008, 6, 128), groove);
       ring.rotation.x = Math.PI / 2;
@@ -49,7 +49,7 @@ export default function Stage({ analyser, color }: { analyser: AnalyserNode | nu
     record.add(mark);
     scene.add(record);
 
-    scene.add(new THREE.AmbientLight(0xbfb6ff, 0.6));
+    scene.add(new THREE.AmbientLight(0xffffff, 1.1));
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(-4, 8, 3);
     scene.add(key);

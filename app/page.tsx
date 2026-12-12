@@ -10,7 +10,7 @@ export default function Landing() {
         <p className="lede">
           Turn the knobs while your mix plays, compare it with the original at the same loudness, then export a 24-bit WAV.
         </p>
-        <Stage analyser={null} color="#9274ff" />
+        <Stage analyser={null} color="#ff5fa2" />
         <div className="actions">
           <Link className="key primary big" href="/studio">Open the studio</Link>
           <Link className="key big" href="/api">Use the API</Link>

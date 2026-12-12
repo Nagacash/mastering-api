@@ -307,7 +307,7 @@ export default function Studio() {
             ? `${clock(track.duration)}, ${(track.sampleRate / 1000).toFixed(1)} kHz, ${fmt(track.lufs)} LUFS as loaded`
             : 'Drop in a mix, turn the knobs while it plays, then export. Your audio stays on this computer.'}
         </p>
-        <Stage analyser={playing ? analyser : null} color={side === 'mastered' ? '#9274ff' : '#ffae45'} />
+        <Stage analyser={playing ? analyser : null} color={side === 'mastered' ? '#7c56ff' : '#ff8a3d'} />
         <label className={`key ${track ? 'quiet' : 'primary'}`}>
           {loading ? `Reading ${loading}…` : track ? 'Load another track' : 'Choose a track'}
           <input
