@@ -68,7 +68,7 @@ export type Repo = {
   deleteInput(id: string): Promise<void>;
   putOutput(id: string, bytes: Uint8Array): Promise<void>;
   getOutput(id: string): Promise<Uint8Array | null>;
-  outputUrl(id: string): Promise<string | null>; // null: stream getOutput instead
+  outputUrl(id: string, expiresInSeconds: number): Promise<string | null>; // null: stream getOutput instead
   createUpload(accountId: string, filename: string, bytes: number): Promise<{ uploadId: string; signedUrl: string } | null>;
   getUpload(accountId: string, uploadId: string): Promise<Uint8Array | null>;
 };

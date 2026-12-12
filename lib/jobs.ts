@@ -11,8 +11,16 @@ import { MAX_UPLOAD_BYTES } from './supabase';
 
 export const MAX_MULTIPART_BYTES = 4 * 1024 * 1024;
 
+export const RETENTION_SECONDS = 300;
+
+// Seconds left to download a finished master. 0 once it has expired.
+export function downloadSecondsLeft(j: Job, now = Date.now()): number {
+  if (j.status !== 'done' || !j.billedAt) return 0;
+  return Math.max(0, Math.floor((Date.parse(j.billedAt) + RETENTION_SECONDS * 1000 - now) / 1000));
+}
+
 export function publicJob(j: Job) {
-  const done = j.status === 'done';
+  const left = downloadSecondsLeft(j);
   return {
     id: j.id,
     status: j.status,
@@ -26,9 +34,9 @@ export function publicJob(j: Job) {
     error: j.error,
     createdAt: j.createdAt,
     updatedAt: j.updatedAt,
-    // Download link is minted fresh on every read of a done job. Valid for one hour.
-    download: done
-      ? { url: `/api/v1/masters/${j.id}/audio`, expiresAt: new Date(Date.now() + 3600_000).toISOString() }
+    // Masters are kept for 5 minutes. null before the job is done and after it expires.
+    download: left
+      ? { url: `/api/v1/masters/${j.id}/audio`, expiresAt: new Date(Date.parse(j.billedAt!) + RETENTION_SECONDS * 1000).toISOString() }
       : null,
   };
 }

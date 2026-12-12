@@ -103,7 +103,7 @@ export function GET() {
       },
       '/api/v1/masters/{id}': {
         get: {
-          summary: 'Poll a master; returns a fresh 1-hour download link when done',
+          summary: 'Poll a master; returns a download link while the master is kept (5 minutes)',
           security: auth,
           parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
           responses: { 200: { description: 'OK', content: { 'application/json': { schema: { $ref: '#/components/schemas/Master' } } } }, 404: err('Not found') },

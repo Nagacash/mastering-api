@@ -19,6 +19,7 @@ Without the Supabase env vars the API keeps data in memory, which does not survi
 
 ## Limits and open items
 
+- Masters can be downloaded for 5 minutes. `netlify/functions/cleanup.mts` deletes them within 2 minutes after that, and unused uploads after 30 minutes.
 - Uploads are capped at 50 MB (the Supabase free plan's file limit). The original 5 GB target needs a paid plan and a separate render worker.
 - Rendering runs after the response with Next's `after()`. If a function is stopped mid-render the job stays `processing`; nothing is billed.
 - No payments: minutes are set at sign-up and can only be changed in the database.

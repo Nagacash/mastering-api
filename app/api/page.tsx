@@ -104,7 +104,7 @@ export default function ApiQuickstart() {
             <tr><td><code>GET /api/v1/account</code></td><td>Balance, cap, usage</td></tr>
             <tr><td><code>POST /api/v1/uploads</code></td><td>Signed upload URL</td></tr>
             <tr><td><code>POST /api/v1/masters</code></td><td>Create job (202)</td></tr>
-            <tr><td><code>GET /api/v1/masters</code> / <code>/:id</code></td><td>List or poll (fresh 1-hour download link)</td></tr>
+            <tr><td><code>GET /api/v1/masters</code> / <code>/:id</code></td><td>List or poll (download kept for 5 minutes)</td></tr>
             <tr><td><code>GET /api/v1/openapi.json</code></td><td>OpenAPI 3.1 spec</td></tr>
           </tbody>
         </table>

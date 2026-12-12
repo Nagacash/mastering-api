@@ -126,6 +126,7 @@ export const ERROR_TABLE: { code: string; status: number; meaning: string; fix: 
   { code: 'probe_blocked', status: 422, meaning: 'Pure synthetic test tone', fix: 'Upload program material. Never billed.' },
   { code: 'idempotency_mismatch', status: 422, meaning: 'Idempotency-Key reused with other params', fix: 'Use a new key' },
   { code: 'idempotency_in_progress', status: 409, meaning: 'Same key still processing', fix: 'Poll the existing master' },
+  { code: 'expired', status: 410, meaning: 'Master older than 5 minutes', fix: 'Download sooner, or submit again' },
   { code: 'payload_too_large', status: 413, meaning: 'Multipart file over 4 MB', fix: 'Use uploads + { uploadId }' },
   { code: 'insufficient_balance', status: 402, meaning: 'Not enough minutes', fix: 'Top up or shorten the file' },
   { code: 'spend_cap_exceeded', status: 402, meaning: 'Monthly spend cap reached', fix: 'Raise the cap in the dashboard' },

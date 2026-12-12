@@ -152,8 +152,8 @@ export const supabaseRepo: Repo = {
     return download(OUTPUTS, outputPath(toUuid('mst', id)!));
   },
 
-  async outputUrl(id) {
-    const data = check(await db().storage.from(OUTPUTS).createSignedUrl(outputPath(toUuid('mst', id)!), 3600, { download: `${id}.wav` }));
+  async outputUrl(id, expiresInSeconds) {
+    const data = check(await db().storage.from(OUTPUTS).createSignedUrl(outputPath(toUuid('mst', id)!), expiresInSeconds, { download: `${id}.wav` }));
     return data?.signedUrl ?? null;
   },
 
