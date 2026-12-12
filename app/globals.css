@@ -138,3 +138,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* landing */
+.landing { display: grid; gap: 36px; }
+.hero h1 { max-width: 18ch; margin-inline: auto; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 16px; }
+.actions a.key.primary { color: #100a26; }
+.actions a.key { color: var(--text); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin: 0; padding-left: 20px; color: var(--muted); }
+.steps strong { display: block; color: var(--text); font: 700 1.1rem var(--display); }
+.styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 0 0 32px; }
+.styles dt { font-weight: 700; }
+.styles dd { margin: 0; color: var(--muted); font-size: 0.9rem; }

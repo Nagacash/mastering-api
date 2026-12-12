@@ -4,7 +4,8 @@ Audio mastering studio and developer API. Next.js (App Router, TypeScript) on Ne
 
 ## What works now
 
-- **Studio** (`/`): load a track, turn the knobs while a 15 s excerpt plays, A/B it at matched loudness, then export a 24-bit WAV. The preview and the export run the same engine in a Web Worker.
+- **Landing page** (`/`).
+- **Studio** (`/studio`): load a track, turn the knobs while a 15 s excerpt plays, A/B it at matched loudness, then export a 24-bit WAV. The preview and the export run the same engine in a Web Worker.
 - **API** (`/api`): quickstart with cURL, Node/TS and Python snippets, preset badges, error reference.
 - **Public API**: `GET /api/v1/presets`, `GET /api/v1/quote?seconds=`, `GET /api/v1/openapi.json`.
 - **Keyed API**: `GET /api/v1/account`, `POST /api/v1/masters` (multipart up to 4 MB), `GET /api/v1/masters`, `GET /api/v1/masters/:id`, `GET /api/v1/masters/:id/audio`.
