@@ -1,4 +1,4 @@
--- Mastering API schema. Written, NOT applied. Apply after Supabase is set up: supabase db push
+-- Mastering API schema. Run this first, then 0002_app.sql.
 -- Service role bypasses RLS; route handlers use it. Browser clients only read their own rows.
 
 create extension if not exists pgcrypto;
@@ -8,7 +8,7 @@ create table if not exists public.accounts (
   owner_id uuid references auth.users(id) on delete cascade,
   balance_minutes numeric(12,2) not null default 0 check (balance_minutes >= 0),
   monthly_spend_cap_minutes numeric(12,2) not null default 600,
-  webhook_secret text not null default ('whsec_' || encode(gen_random_bytes(24), 'hex')),
+  webhook_secret text not null default ('whsec_' || encode(extensions.gen_random_bytes(24), 'hex')),
   created_at timestamptz not null default now()
 );
 
@@ -105,6 +105,6 @@ create policy masters_owner_read on public.masters for select using (
 
 -- Storage buckets: private. Objects are reached only via signed URLs minted server-side.
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('raw-uploads', 'raw-uploads', false, 5368709120),
-       ('mastered-exports', 'mastered-exports', false, 5368709120)
+values ('raw-uploads', 'raw-uploads', false, 52428800),
+       ('mastered-exports', 'mastered-exports', false, 52428800)
 on conflict (id) do nothing;
