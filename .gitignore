@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# next / netlify build output
+.next/
+out/
+.netlify/
+next-env.d.ts
+
+# env (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# tooling
+.agents/
+*.tsbuildinfo
+.DS_Store

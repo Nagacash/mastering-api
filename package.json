@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test --experimental-strip-types test/"
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "next": "15.1.0",
@@ -16,6 +16,7 @@
   "devDependencies": {
     "@types/node": "22.10.0",
     "@types/react": "19.0.0",
+    "tsx": "4.19.2",
     "typescript": "5.7.2"
   }
 }
