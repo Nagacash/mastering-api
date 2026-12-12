@@ -328,7 +328,7 @@ export function processAudio(input: Float32Array[], sr: number, p: ResolvedParam
   let out = ch;
   for (let pass = 0; pass < 3; pass++) {
     const g = toLin(gainDb);
-    let driven = ch.map((c) => c.map((v) => v * g));
+    let driven: Float32Array[] = ch.map((c) => c.map((v) => v * g));
     if (m.loud > 0) driven = softClip(driven, CEILING_DB - 5 * amt('loud'));
     out = limit(driven, sr, ceiling, releaseMs);
     const error = p.targetLufs - measureLufs(out, sr);
