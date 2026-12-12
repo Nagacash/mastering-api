@@ -16,3 +16,4 @@ next-env.d.ts
 .agents/
 *.tsbuildinfo
 .DS_Store
+supabase/.temp/
