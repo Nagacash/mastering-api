@@ -9,9 +9,9 @@
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
-    "next": "15.1.8",
-    "react": "19.0.1",
-    "react-dom": "19.0.1",
+    "next": "15.5.29",
+    "react": "19.0.9",
+    "react-dom": "19.0.9",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
