@@ -7,6 +7,7 @@ import { processAudio } from './dsp';
 import { parseWav, writeWav, WavError } from './wav';
 import { signPayload } from './hmac';
 import { repo, type Account, type Job } from './store';
+import { MAX_UPLOAD_BYTES } from './supabase';
 
 export const MAX_MULTIPART_BYTES = 4 * 1024 * 1024;
 
@@ -145,17 +146,15 @@ export async function processJob(jobId: string): Promise<void> {
       targetLufs: job.targetLufs,
       macros: job.macros,
     });
-    await repo.putOutput(jobId, writeWav(out, audio.sampleRate));
-    const now = new Date().toISOString();
-    await repo.debit(acct.id, job.billedMinutes ?? 0);
-    await repo.updateJob(jobId, { status: 'done', billedAt: now });
+    // 24-bit, unless that would exceed the storage file limit.
+    const bits = out.length * out[0].length * 3 + 44 > MAX_UPLOAD_BYTES ? 16 : 24;
+    await repo.putOutput(jobId, writeWav(out, audio.sampleRate, bits));
+    await repo.completeJob(jobId);
   } catch (e) {
     console.error('render failed', jobId, e);
-    await repo.updateJob(jobId, {
-      status: 'failed',
-      error: { code: 'render_failed', message: 'Rendering failed. Nothing was billed.' },
-    });
+    await repo.failJob(jobId, { code: 'render_failed', message: 'Rendering failed. Nothing was billed.' });
   }
+  await repo.deleteInput(jobId);
 
   const finished = await repo.getJob(jobId);
   if (finished?.webhookUrl) {

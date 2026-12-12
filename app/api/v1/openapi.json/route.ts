@@ -61,7 +61,7 @@ export function GET() {
       },
       '/api/v1/account': { get: { summary: 'Account balance', security: auth, responses: { 200: { description: 'OK' }, 401: err('Unauthorized'), 403: err('Browser origin') } } },
       '/api/v1/uploads': {
-        post: { summary: 'Mint a signed upload URL (up to 5 GB)', security: auth, responses: { 503: err('Storage not configured') } },
+        post: { summary: 'Mint a signed upload URL (up to 50 MB)', security: auth, responses: { 201: { description: 'uploadId and signedUrl' }, 413: err('Too large'), 503: err('Storage not configured') } },
       },
       '/api/v1/masters': {
         post: {

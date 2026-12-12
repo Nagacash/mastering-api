@@ -54,10 +54,10 @@ export default function ApiQuickstart() {
           <h2>3. Upload workflow</h2>
           <div className="row">
             <button className={`ghost ${flow === 'multipart' ? 'active' : ''}`} onClick={() => setFlow('multipart')}>One-step (≤ 4 MB)</button>
-            <button className={`ghost ${flow === 'upload' ? 'active' : ''}`} onClick={() => setFlow('upload')}>Large file (≤ 5 GB)</button>
+            <button className={`ghost ${flow === 'upload' ? 'active' : ''}`} onClick={() => setFlow('upload')}>Large file (≤ 50 MB)</button>
           </div>
           <p className="muted" style={{ marginTop: 10, fontSize: '.85rem' }}>
-            Large files need Supabase Storage. Until it is configured, <code>POST /api/v1/uploads</code> returns 503.
+            Large files go straight to storage: ask <code>POST /api/v1/uploads</code> for a signed URL.
           </p>
         </div>
       </div>

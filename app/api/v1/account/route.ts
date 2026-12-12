@@ -5,7 +5,7 @@ import { repo } from '@/lib/store';
 
 export const GET = api(async (req) => {
   const acct = await authenticate(req);
-  rateLimit(acct.id, 'status');
+  await rateLimit(acct.id, 'status');
   return Response.json({
     id: acct.id,
     balanceMinutes: acct.balanceMinutes,

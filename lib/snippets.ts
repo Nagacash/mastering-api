@@ -63,13 +63,14 @@ job = res.json()  # 202 -> status "processing"`,
   }
 
   return {
-    curl: `# 1. Mint an upload (files over 4 MB; up to 5 GB)
+    curl: `# 1. Mint an upload (files over 4 MB, up to 50 MB)
 curl -X POST "${base}/api/v1/uploads" \\
   -H "Authorization: Bearer $BWB_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"filename":"input.wav","bytes":123456789}'
+  -d '{"filename":"input.wav","bytes":12345678}'
 
-# 2. PUT the file to the returned signed URL (Supabase Storage)
+# 2. PUT the file to the returned signedUrl
+curl -X PUT "<signedUrl>" -H "Content-Type: audio/wav" --data-binary @input.wav
 
 # 3. Create the master from the uploadId
 curl -X POST "${base}/api/v1/masters" \\
@@ -77,7 +78,9 @@ curl -X POST "${base}/api/v1/masters" \\
   -H "Idempotency-Key: $(uuidgen)" \\
   -H "Content-Type: application/json" \\
   -d '{"uploadId":"<uploadId>","preset":"${presetId}","mode":"${mode}","targetLufs":${T}}'`,
-    node: `const BASE = '${base}';
+    node: `import { readFile } from 'node:fs/promises';
+
+const BASE = '${base}';
 const KEY = process.env.BWB_API_KEY!;
 const auth = { Authorization: \`Bearer \${KEY}\` };
 
@@ -85,10 +88,13 @@ const auth = { Authorization: \`Bearer \${KEY}\` };
 const up = await fetch(\`\${BASE}/api/v1/uploads\`, {
   method: 'POST',
   headers: { ...auth, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ filename: 'input.wav', bytes: 123456789 }),
+  body: JSON.stringify({ filename: 'input.wav', bytes: 12345678 }),
 }).then((r) => r.json());
 
-// 2. PUT the file to up.signedUrl (done with your storage client), then:
+// 2. PUT the file to the signed URL
+await fetch(up.signedUrl, { method: 'PUT', headers: up.headers, body: await readFile('input.wav') });
+
+// 3. create the master
 const job = await fetch(\`\${BASE}/api/v1/masters\`, {
   method: 'POST',
   headers: { ...auth, 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
@@ -100,8 +106,9 @@ BASE = "${base}"
 AUTH = {"Authorization": f"Bearer {os.environ['BWB_API_KEY']}"}
 
 up = requests.post(f"{BASE}/api/v1/uploads", headers=AUTH,
-                   json={"filename": "input.wav", "bytes": 123456789}).json()
-# PUT the file to up["signedUrl"], then:
+                   json={"filename": "input.wav", "bytes": 12345678}).json()
+with open("input.wav", "rb") as f:
+    requests.put(up["signedUrl"], data=f, headers=up["headers"]).raise_for_status()
 job = requests.post(
     f"{BASE}/api/v1/masters",
     headers={**AUTH, "Idempotency-Key": str(uuid.uuid4())},

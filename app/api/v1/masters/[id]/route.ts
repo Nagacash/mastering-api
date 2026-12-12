@@ -7,7 +7,7 @@ import { repo } from '@/lib/store';
 
 export const GET = api<{ params: Promise<{ id: string }> }>(async (req, ctx) => {
   const acct = await authenticate(req);
-  rateLimit(acct.id, 'status');
+  await rateLimit(acct.id, 'status');
   const { id } = await ctx.params;
   const job = await repo.getJob(id);
   if (!job || job.accountId !== acct.id) {

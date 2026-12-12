@@ -1,8 +1,9 @@
-// Repository. In-memory implementation for now. The Supabase adapter (Postgres + Storage) will implement
-// the same methods later. Note: on Netlify each function instance has its own memory, so this store is
-// for development and tests only. Data does not persist across cold starts.
+// Repository. Uses Supabase when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set. Otherwise an
+// in-memory store for development and tests: on Netlify it does not persist across cold starts.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { MacroId, Mode } from './presets';
+import { supabaseEnabled } from './supabase';
+import { supabaseRepo } from './store-supabase';
 
 export type Account = {
   id: string;
@@ -53,22 +54,36 @@ if (process.env.BWB_DEV_API_KEY) {
   keyHashes.set(sha256(process.env.BWB_DEV_API_KEY), id);
 }
 
-export const repo = {
-  async accountByKeyHash(hash: string): Promise<Account | null> {
+export type Repo = {
+  accountByKeyHash(hash: string): Promise<Account | null>;
+  getAccount(id: string): Promise<Account | null>;
+  usedThisMonth(accountId: string): Promise<number>;
+  findByIdempotency(accountId: string, key: string): Promise<Job | null>;
+  insertJob(job: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'billedAt'>, input: Uint8Array): Promise<Job>;
+  getJob(id: string): Promise<Job | null>;
+  listJobs(accountId: string, limit?: number): Promise<Job[]>;
+  completeJob(id: string): Promise<void>; // marks done and bills, once
+  failJob(id: string, error: { code: string; message: string }): Promise<void>;
+  getInput(id: string): Promise<Uint8Array | null>;
+  deleteInput(id: string): Promise<void>;
+  putOutput(id: string, bytes: Uint8Array): Promise<void>;
+  getOutput(id: string): Promise<Uint8Array | null>;
+  outputUrl(id: string): Promise<string | null>; // null: stream getOutput instead
+  createUpload(accountId: string, filename: string, bytes: number): Promise<{ uploadId: string; signedUrl: string } | null>;
+  getUpload(accountId: string, uploadId: string): Promise<Uint8Array | null>;
+};
+
+const memoryRepo: Repo = {
+  async accountByKeyHash(hash) {
     const id = keyHashes.get(hash);
     return id ? accounts.get(id) ?? null : null;
   },
 
-  async getAccount(id: string): Promise<Account | null> {
+  async getAccount(id) {
     return accounts.get(id) ?? null;
   },
 
-  async debit(accountId: string, minutes: number): Promise<void> {
-    const a = accounts.get(accountId);
-    if (a) a.balanceMinutes = Math.round((a.balanceMinutes - minutes) * 100) / 100;
-  },
-
-  async usedThisMonth(accountId: string): Promise<number> {
+  async usedThisMonth(accountId) {
     const start = new Date();
     start.setUTCDate(1);
     start.setUTCHours(0, 0, 0, 0);
@@ -79,14 +94,14 @@ export const repo = {
     return Math.round(used * 100) / 100;
   },
 
-  async findByIdempotency(accountId: string, key: string): Promise<Job | null> {
+  async findByIdempotency(accountId, key) {
     for (const j of jobs.values()) {
       if (j.accountId === accountId && j.idempotencyKey === key) return j;
     }
     return null;
   },
 
-  async insertJob(job: Omit<Job, 'id' | 'createdAt' | 'updatedAt' | 'billedAt'>, input: Uint8Array): Promise<Job> {
+  async insertJob(job, input) {
     const now = new Date().toISOString();
     const full: Job = { ...job, id: `mst_${randomUUID().replace(/-/g, '')}`, createdAt: now, updatedAt: now, billedAt: null };
     jobs.set(full.id, full);
@@ -94,40 +109,61 @@ export const repo = {
     return full;
   },
 
-  async getJob(id: string): Promise<Job | null> {
+  async getJob(id) {
     return jobs.get(id) ?? null;
   },
 
-  async listJobs(accountId: string, limit = 50): Promise<Job[]> {
+  async listJobs(accountId, limit = 50) {
     return [...jobs.values()]
       .filter((j) => j.accountId === accountId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .slice(0, limit);
   },
 
-  async updateJob(id: string, patch: Partial<Job>): Promise<Job> {
+  async completeJob(id) {
     const j = jobs.get(id);
-    if (!j) throw new Error(`job ${id} missing`);
-    Object.assign(j, patch, { updatedAt: new Date().toISOString() });
-    return j;
+    if (!j || j.billedAt) return;
+    const a = accounts.get(j.accountId);
+    if (a) a.balanceMinutes = Math.round((a.balanceMinutes - (j.billedMinutes ?? 0)) * 100) / 100;
+    const now = new Date().toISOString();
+    Object.assign(j, { status: 'done', billedAt: now, updatedAt: now });
   },
 
-  async getInput(id: string): Promise<Uint8Array | null> {
+  async failJob(id, error) {
+    const j = jobs.get(id);
+    if (j) Object.assign(j, { status: 'failed', error, updatedAt: new Date().toISOString() });
+  },
+
+  async getInput(id) {
     return inputs.get(id) ?? null;
   },
 
-  async putOutput(id: string, bytes: Uint8Array): Promise<void> {
+  async deleteInput(id) {
+    inputs.delete(id);
+  },
+
+  async putOutput(id, bytes) {
     outputs.set(id, bytes);
   },
 
-  async getOutput(id: string): Promise<Uint8Array | null> {
+  async getOutput(id) {
     return outputs.get(id) ?? null;
   },
 
-  // Uploads need object storage (Supabase Storage). Not available in memory.
-  async getUpload(_accountId: string, _uploadId: string): Promise<Uint8Array | null> {
+  async outputUrl() {
+    return null;
+  },
+
+  // Uploads need object storage.
+  async createUpload() {
+    return null;
+  },
+
+  async getUpload() {
     return null;
   },
 };
+
+export const repo: Repo = supabaseEnabled ? supabaseRepo : memoryRepo;
 
 export { sha256 };

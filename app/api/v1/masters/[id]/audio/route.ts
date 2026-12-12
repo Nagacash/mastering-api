@@ -4,10 +4,10 @@ import { ApiError } from '@/lib/errors';
 import { rateLimit } from '@/lib/ratelimit';
 import { repo } from '@/lib/store';
 
-// Streams the mastered WAV. Supabase mode will redirect to a fresh createSignedUrl(..., 3600) instead.
+// Supabase mode redirects to a signed URL valid for one hour; memory mode streams the WAV.
 export const GET = api<{ params: Promise<{ id: string }> }>(async (req, ctx) => {
   const acct = await authenticate(req);
-  rateLimit(acct.id, 'status');
+  await rateLimit(acct.id, 'status');
   const { id } = await ctx.params;
   const job = await repo.getJob(id);
   if (!job || job.accountId !== acct.id) {
@@ -16,6 +16,8 @@ export const GET = api<{ params: Promise<{ id: string }> }>(async (req, ctx) => 
   if (job.status !== 'done') {
     throw new ApiError(409, 'not_ready', `Master is ${job.status}.`, 'Poll GET /api/v1/masters/:id until status is "done".');
   }
+  const url = await repo.outputUrl(id);
+  if (url) return Response.redirect(url, 302);
   const bytes = await repo.getOutput(id);
   if (!bytes) throw new ApiError(404, 'not_found', 'Output missing.', 'Contact support with the master ID.');
   return new Response(bytes as BodyInit, {

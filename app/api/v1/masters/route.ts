@@ -13,7 +13,7 @@ export const maxDuration = 60;
 // Create a mastering job. Returns 202 with status "processing" and renders after the response.
 export const POST = api(async (req) => {
   const acct = await authenticate(req);
-  rateLimit(acct.id, 'masters');
+  await rateLimit(acct.id, 'masters');
 
   const ct = req.headers.get('content-type') ?? '';
   let fields: Record<string, unknown>;
@@ -82,7 +82,7 @@ export const POST = api(async (req) => {
 
 export const GET = api(async (req) => {
   const acct = await authenticate(req);
-  rateLimit(acct.id, 'status');
+  await rateLimit(acct.id, 'status');
   const jobs = await repo.listJobs(acct.id);
   return Response.json({ data: jobs.map(publicJob) });
 });
