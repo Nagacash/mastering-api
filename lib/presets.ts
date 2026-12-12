@@ -17,17 +17,29 @@ export type Mode = 'song' | 'podcast' | 'film';
 
 export const MODE_TARGETS: Record<Mode, number> = { song: -14, podcast: -16, film: -24 };
 
-// Neutral: 50 on every macro, except clean=100 (no coloration).
+export const MACRO_INFO: Record<MacroId, { label: string; does: string }> = {
+  clean: { label: 'Clean', does: 'Cuts muddy low mids around 300 Hz, up to 4 dB.' },
+  bass: { label: 'Bass', does: 'Lifts everything below 100 Hz, up to 6 dB.' },
+  loud: { label: 'Loud', does: 'Soft-clips peaks for a denser, harder sound.' },
+  turbo: { label: 'Air', does: 'Brightens the top end above 9 kHz, up to 4 dB.' },
+  midFocus: { label: 'Mid focus', does: 'Brings vocals and speech forward at 1.8 kHz.' },
+  wide: { label: 'Width', does: 'Widens the stereo image. Bass stays centred.' },
+  dynamics: { label: 'Punch', does: 'Compression that lets transients through, up to 3:1.' },
+  analog: { label: 'Analog', does: 'Tape-style saturation and warmth.' },
+  memory: { label: 'Release', does: 'How slowly compression and limiting let go.' },
+};
+
+// Every macro is an amount: 0 = off, 100 = max.
 const NEUTRAL: Record<MacroId, number> = {
-  clean: 100,
-  bass: 50,
-  loud: 50,
-  turbo: 50,
-  midFocus: 50,
-  wide: 50,
-  dynamics: 50,
-  analog: 50,
-  memory: 50,
+  clean: 0,
+  bass: 0,
+  loud: 0,
+  turbo: 0,
+  midFocus: 0,
+  wide: 0,
+  dynamics: 0,
+  analog: 0,
+  memory: 30,
 };
 
 export type Preset = {
@@ -39,11 +51,11 @@ export type Preset = {
 };
 
 export const PRESETS: Preset[] = [
-  { id: 'song-clean', name: 'Clean Song', description: 'Transparent level and loudness, no coloration.', mode: 'song', macros: {} },
-  { id: 'song-warm', name: 'Warm Analog', description: 'Gentle saturation and a fuller low end.', mode: 'song', macros: { analog: 70, bass: 58, clean: 40 } },
-  { id: 'song-loud', name: 'Loud Streaming', description: 'Push density and loudness with controlled dynamics.', mode: 'song', macros: { loud: 75, dynamics: 40, wide: 55 } },
-  { id: 'podcast-voice', name: 'Podcast Voice', description: 'Forward speech presence, tight dynamics, narrow image.', mode: 'podcast', macros: { midFocus: 62, dynamics: 65, bass: 45, wide: 40 } },
-  { id: 'film-dialogue', name: 'Film Dialogue', description: 'Dialogue clarity with a wide, cinematic stereo field.', mode: 'film', macros: { dynamics: 60, midFocus: 58, wide: 55 } },
+  { id: 'song-clean', name: 'Clean', description: 'Level and loudness with a light touch.', mode: 'song', macros: { clean: 20, dynamics: 20 } },
+  { id: 'song-warm', name: 'Warm analog', description: 'Gentle saturation and a fuller low end.', mode: 'song', macros: { analog: 45, bass: 30, dynamics: 25, memory: 50 } },
+  { id: 'song-loud', name: 'Loud', description: 'Dense, forward and wide for streaming.', mode: 'song', macros: { loud: 55, dynamics: 35, turbo: 20, wide: 20 } },
+  { id: 'podcast-voice', name: 'Podcast voice', description: 'Forward speech with even dynamics.', mode: 'podcast', macros: { midFocus: 45, dynamics: 55, clean: 60 } },
+  { id: 'film-dialogue', name: 'Film dialogue', description: 'Clear dialogue with a wide stereo field.', mode: 'film', macros: { midFocus: 30, dynamics: 30, wide: 25, clean: 30 } },
 ];
 
 export function getPreset(id: string): Preset | undefined {

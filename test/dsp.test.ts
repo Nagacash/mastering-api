@@ -47,7 +47,7 @@ test('limiter: output sample peaks never exceed -1 dBFS', () => {
   for (const ch of out) for (const v of ch) assert.ok(Math.abs(v) <= ceiling, `peak ${v}`);
 });
 
-test('WAV: 16-bit round trip keeps sample count and rate', () => {
+test('WAV: 24-bit round trip keeps sample count and rate', () => {
   const x = sine(440, 1, 0.5);
   const bytes = writeWav([x, x], SR);
   const back = parseWav(bytes);

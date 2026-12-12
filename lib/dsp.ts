@@ -1,6 +1,6 @@
-// Pure DSP chain: biquads, ITU-R BS.1770-style loudness, width, saturation, compressor, lookahead limiter.
-// Approximation notes: K-weighting uses RBJ shelf/highpass at the BS.1770 corner frequencies, not the
-// normative 48 kHz coefficient set, so measured LUFS can differ slightly from a certified meter.
+// Pure DSP mastering chain. Runs in Node (API) and in a browser Web Worker (studio).
+// Loudness follows ITU-R BS.1770 (K-weighting + gating). Not a certified meter.
+// Macros are amounts from 0 (off) to 100 (max).
 
 import type { MacroId } from './presets';
 
@@ -11,6 +11,8 @@ export type ResolvedParams = {
 };
 
 export type Biquad = { b0: number; b1: number; b2: number; a1: number; a2: number };
+
+export const CEILING_DB = -1; // true-peak ceiling, dBTP
 
 const TAU = 2 * Math.PI;
 const toLin = (db: number) => Math.pow(10, db / 20);
@@ -37,12 +39,11 @@ export function peaking(fs: number, f0: number, gainDb: number, q: number): Biqu
   return norm(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
 }
 
-export function lowShelf(fs: number, f0: number, gainDb: number, s = 1): Biquad {
+export function lowShelf(fs: number, f0: number, gainDb: number): Biquad {
   const A = Math.pow(10, gainDb / 40);
   const w = (TAU * f0) / fs;
   const c = Math.cos(w);
-  const al = (Math.sin(w) / 2) * Math.sqrt((A + 1 / A) * (1 / s - 1) + 2);
-  const sA = 2 * Math.sqrt(A) * al;
+  const sA = 2 * Math.sqrt(A) * (Math.sin(w) / Math.SQRT2);
   return norm(
     A * (A + 1 - (A - 1) * c + sA),
     2 * A * (A - 1 - (A + 1) * c),
@@ -53,12 +54,11 @@ export function lowShelf(fs: number, f0: number, gainDb: number, s = 1): Biquad 
   );
 }
 
-export function highShelf(fs: number, f0: number, gainDb: number, s = 1): Biquad {
+export function highShelf(fs: number, f0: number, gainDb: number): Biquad {
   const A = Math.pow(10, gainDb / 40);
   const w = (TAU * f0) / fs;
   const c = Math.cos(w);
-  const al = (Math.sin(w) / 2) * Math.sqrt((A + 1 / A) * (1 / s - 1) + 2);
-  const sA = 2 * Math.sqrt(A) * al;
+  const sA = 2 * Math.sqrt(A) * (Math.sin(w) / Math.SQRT2);
   return norm(
     A * (A + 1 + (A - 1) * c + sA),
     -2 * A * (A - 1 + (A + 1) * c),
@@ -67,6 +67,27 @@ export function highShelf(fs: number, f0: number, gainDb: number, s = 1): Biquad
     2 * (A - 1 - (A + 1) * c),
     A + 1 - (A - 1) * c - sA,
   );
+}
+
+// BS.1770 K-weighting, exact at 48 kHz and re-derived for other sample rates.
+function kWeighting(fs: number): [Biquad, Biquad] {
+  let K = Math.tan((Math.PI * 1681.974450955533) / fs);
+  let Q = 0.7071752369554196;
+  const Vh = Math.pow(10, 3.999843853973347 / 20);
+  const Vb = Math.pow(Vh, 0.4996667741545416);
+  let a0 = 1 + K / Q + K * K;
+  const shelf = {
+    b0: (Vh + (Vb * K) / Q + K * K) / a0,
+    b1: (2 * (K * K - Vh)) / a0,
+    b2: (Vh - (Vb * K) / Q + K * K) / a0,
+    a1: (2 * (K * K - 1)) / a0,
+    a2: (1 - K / Q + K * K) / a0,
+  };
+  K = Math.tan((Math.PI * 38.13547087602444) / fs);
+  Q = 0.5003270373238773;
+  a0 = 1 + K / Q + K * K;
+  const hp = { b0: 1, b1: -2, b2: 1, a1: (2 * (K * K - 1)) / a0, a2: (1 - K / Q + K * K) / a0 };
+  return [shelf, hp];
 }
 
 function biquad(x: Float32Array, f: Biquad): Float32Array {
@@ -89,95 +110,90 @@ function biquad(x: Float32Array, f: Biquad): Float32Array {
 
 // Integrated loudness with absolute (-70 LUFS) and relative (-10 LU) gating, 400 ms blocks, 75% overlap.
 export function measureLufs(channels: Float32Array[], sr: number): number {
-  const hs = highShelf(sr, 1681.974, 3.999843853973347);
-  const hp = highpass(sr, 38.13547087602444, 0.5);
-  const weighted = channels.map((c) => biquad(biquad(c, hs), hp));
-  const n = weighted[0]?.length ?? 0;
+  const [shelf, hp] = kWeighting(sr);
+  const n = channels[0]?.length ?? 0;
   if (n === 0) return -Infinity;
 
   const P = new Float64Array(n + 1);
-  for (let i = 0; i < n; i++) {
-    let e = 0;
-    for (const ch of weighted) e += ch[i] * ch[i];
-    P[i + 1] = P[i] + e;
+  for (const c of channels) {
+    const w = biquad(biquad(c, shelf), hp);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      acc += w[i] * w[i];
+      P[i + 1] += acc;
+    }
   }
 
   const block = Math.round(0.4 * sr);
   const hop = Math.round(0.1 * sr);
-  const starts: number[] = [];
-  if (n < block) starts.push(0);
-  else for (let s = 0; s + block <= n; s += hop) starts.push(s);
+  const energies: number[] = [];
+  if (n < block) energies.push(P[n] / n);
+  else for (let s = 0; s + block <= n; s += hop) energies.push((P[s + block] - P[s]) / block);
 
-  const energies = starts.map((s) => {
-    const end = Math.min(n, s + block);
-    return (P[end] - P[s]) / (end - s);
-  });
   const lk = (z: number) => -0.691 + 10 * Math.log10(z);
   const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
   const absGated = energies.filter((z) => lk(z) > -70);
   if (absGated.length === 0) return -Infinity;
   const relThreshold = lk(mean(absGated)) - 10;
-  const gated = energies.filter((z) => lk(z) > -70 && lk(z) > relThreshold);
+  const gated = absGated.filter((z) => lk(z) > relThreshold);
   if (gated.length === 0) return -Infinity;
   return lk(mean(gated));
 }
 
-// Mid/side width: 1 = unchanged, 0 = mono, 2 = doubled side.
-function applyWidth(ch: Float32Array[], width: number): Float32Array[] {
-  if (ch.length !== 2) return ch;
-  const [l, r] = ch;
-  const L = new Float32Array(l.length);
-  const R = new Float32Array(r.length);
-  for (let i = 0; i < l.length; i++) {
-    const m = (l[i] + r[i]) / 2;
-    const s = ((l[i] - r[i]) / 2) * width;
-    L[i] = m + s;
-    R[i] = m - s;
+// 4x inter-sample interpolation: windowed-sinc taps for the 0.25, 0.5 and 0.75 positions.
+const HALF = 6;
+const TP_TAPS = [0.25, 0.5, 0.75].map((frac) => {
+  const taps: number[] = [];
+  let sum = 0;
+  for (let k = -HALF + 1; k <= HALF; k++) {
+    const d = k - frac;
+    const v = (Math.sin(Math.PI * d) / (Math.PI * d)) * (0.5 + 0.5 * Math.cos((Math.PI * d) / HALF));
+    taps.push(v);
+    sum += v;
   }
-  return [L, R];
-}
+  return taps.map((v) => v / sum);
+});
 
-// Feed-forward peak compressor, 10 ms attack / 150 ms release, linked across channels.
-function compress(ch: Float32Array[], sr: number, ratio: number, thresholdDb: number): Float32Array[] {
-  if (ratio <= 1) return ch;
+// Per-sample true-peak estimate: the sample itself and the three points up to the next sample.
+function peakEnvelope(ch: Float32Array[]): Float32Array {
   const n = ch[0].length;
-  const att = Math.exp(-1 / (0.01 * sr));
-  const rel = Math.exp(-1 / (0.15 * sr));
-  const thr = toLin(thresholdDb);
-  const gains = new Float32Array(n);
-  let lvl = 0;
-  for (let i = 0; i < n; i++) {
-    let p = 0;
-    for (const c of ch) p = Math.max(p, Math.abs(c[i]));
-    lvl = p > lvl ? att * lvl + (1 - att) * p : rel * lvl + (1 - rel) * p;
-    if (lvl > thr) {
-      const overDb = 20 * Math.log10(lvl / thr);
-      gains[i] = toLin(-overDb * (1 - 1 / ratio));
-    } else {
-      gains[i] = 1;
+  const peak = new Float32Array(n);
+  for (const c of ch) {
+    for (let i = 0; i < n; i++) {
+      let p = Math.abs(c[i]);
+      if (i >= HALF - 1 && i + HALF < n) {
+        for (const taps of TP_TAPS) {
+          let y = 0;
+          for (let t = 0; t < taps.length; t++) y += c[i - HALF + 1 + t] * taps[t];
+          p = Math.max(p, Math.abs(y));
+        }
+      }
+      if (p > peak[i]) peak[i] = p;
     }
   }
-  return ch.map((c) => c.map((v, i) => v * gains[i]));
+  return peak;
 }
 
-// Soft clip blended with the dry signal. mix=0 is bit-transparent.
-function saturate(ch: Float32Array[], mix: number, drive: number): Float32Array[] {
-  if (mix <= 0) return ch;
-  return ch.map((c) => c.map((v) => (1 - mix) * v + (mix * Math.tanh(drive * v)) / drive));
+export function truePeakDb(channels: Float32Array[]): number {
+  let max = 0;
+  for (const v of peakEnvelope(channels)) if (v > max) max = v;
+  return max > 0 ? 20 * Math.log10(max) : -Infinity;
 }
 
-// Lookahead brickwall limiter (5 ms lookahead). Guarantees |sample| <= ceiling on sample peaks; not true-peak.
+// Lookahead limiter. Gain is the sliding minimum over the lookahead, released exponentially, then
+// averaged over the same window so it ramps instead of stepping (steps are audible as clicks).
 export function limit(ch: Float32Array[], sr: number, ceiling: number, releaseMs: number): Float32Array[] {
   const n = ch[0].length;
-  const L = Math.max(1, Math.round(0.005 * sr));
+  const L = Math.max(1, Math.round(0.004 * sr));
+  const tp = peakEnvelope(ch);
   const need = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    let p = 0;
-    for (const c of ch) p = Math.max(p, Math.abs(c[i]));
+    // tp[i] covers i..i+1, so both neighbours must be attenuated.
+    const p = i > 0 ? Math.max(tp[i], tp[i - 1]) : tp[i];
     need[i] = p > ceiling ? ceiling / p : 1;
   }
-  // m[j] = min(need[j-L..j]) via monotonic deque; window for sample i is [i, i+L] => m[i+L].
+  // m[j] = min(need[j-L..j]) via monotonic deque; the forward window for sample i is m[i+L].
   const m = new Float32Array(n);
   const q = new Int32Array(n);
   let h = 0;
@@ -189,48 +205,135 @@ export function limit(ch: Float32Array[], sr: number, ceiling: number, releaseMs
     m[j] = need[q[h]];
   }
   const relCoef = 1 - Math.exp(-1 / ((releaseMs / 1000) * sr));
-  const gain = new Float32Array(n);
+  const held = new Float32Array(n);
   let env = 1;
   for (let i = 0; i < n; i++) {
-    const g = i + L < n ? m[i + L] : m[n - 1];
-    env = Math.min(g, env + (1 - env) * relCoef);
-    gain[i] = env;
+    env = Math.min(m[Math.min(n - 1, i + L)], env + (1 - env) * relCoef);
+    held[i] = env;
+  }
+  // Moving average over [i-L, i]. Every value in that window already accounts for sample i.
+  const gain = new Float32Array(n);
+  let sum = held[0] * (L + 1);
+  for (let i = 0; i < n; i++) {
+    sum += held[i] - held[Math.max(0, i - L - 1)];
+    gain[i] = sum / (L + 1);
   }
   return ch.map((c) => c.map((v, i) => v * gain[i]));
 }
 
-export function processAudio(input: Float32Array[], sr: number, p: ResolvedParams): Float32Array[] {
-  const m = p.macros;
-  const inGain = toLin(p.inputGainDb);
-  let ch: Float32Array[] = input.map((c) => c.map((v) => v * inGain));
-
-  // Tone: bass shelf (100 Hz, +/-6 dB) and mid bell (1 kHz, +/-3 dB).
-  const bassDb = ((m.bass - 50) / 50) * 6;
-  const midDb = ((m.midFocus - 50) / 50) * 3;
-  ch = ch.map((c) => biquad(biquad(c, lowShelf(sr, 100, bassDb)), peaking(sr, 1000, midDb, 0.8)));
-
-  // Width: wide=50 keeps stereo, 0 collapses to mono, 100 doubles the side signal.
-  ch = applyWidth(ch, (2 * m.wide) / 100);
-
-  // Dynamics: only above 50 compresses (up to 4:1); neutral is no compression.
-  const ratio = 1 + (Math.max(0, m.dynamics - 50) / 50) * 3;
-  ch = compress(ch, sr, ratio, -18);
-
-  // Coloration: analog drives saturation; loud adds a little; clean (100 = none) scales it all off.
-  const mix = ((m.analog / 100) * 0.5 + (Math.max(0, m.loud - 50) / 50) * 0.25) * (1 - m.clean / 100);
-  ch = saturate(ch, mix, 1 + 2 * (m.analog / 100));
-
-  // Loudness: one measurement pass, then gain to target (capped at +/-30 dB).
-  const measured = measureLufs(ch, sr);
-  const gainDb = Number.isFinite(measured) ? Math.max(-30, Math.min(30, p.targetLufs - measured)) : 0;
-  const g = toLin(gainDb);
-  ch = ch.map((c) => c.map((v) => v * g));
-
-  // Limiter ceiling -1 dBFS. Turbo shortens release (250 ms at 0 -> 20 ms at 100).
-  const releaseMs = 250 - (m.turbo / 100) * 230;
-  return limit(ch, sr, toLin(-1), releaseMs);
+// Mid/side width. Below 120 Hz the side signal is removed so bass stays centred.
+function widen(ch: Float32Array[], sr: number, amount: number): Float32Array[] {
+  if (ch.length !== 2 || amount <= 0) return ch;
+  const [l, r] = ch;
+  const n = l.length;
+  const side = new Float32Array(n);
+  for (let i = 0; i < n; i++) side[i] = (l[i] - r[i]) / 2;
+  const s = biquad(side, highpass(sr, 120, Math.SQRT1_2));
+  const g = 1 + amount;
+  const L = new Float32Array(n);
+  const R = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const m = (l[i] + r[i]) / 2;
+    L[i] = m + s[i] * g;
+    R[i] = m - s[i] * g;
+  }
+  return [L, R];
 }
 
-export function measureOutputLufs(channels: Float32Array[], sr: number): number {
-  return measureLufs(channels, sr);
+// Stereo-linked compressor with a slow attack so transients punch through.
+function compress(ch: Float32Array[], sr: number, ratio: number, thresholdDb: number, releaseMs: number): Float32Array[] {
+  if (ratio <= 1) return ch;
+  const n = ch[0].length;
+  const att = Math.exp(-1 / (0.03 * sr));
+  const rel = Math.exp(-1 / ((releaseMs / 1000) * sr));
+  const thr = toLin(thresholdDb);
+  const gains = new Float32Array(n);
+  let lvl = 0;
+  for (let i = 0; i < n; i++) {
+    let p = 0;
+    for (const c of ch) p = Math.max(p, Math.abs(c[i]));
+    lvl = p > lvl ? att * lvl + (1 - att) * p : rel * lvl + (1 - rel) * p;
+    gains[i] = lvl > thr ? Math.pow(lvl / thr, 1 / ratio - 1) : 1;
+  }
+  return ch.map((c) => c.map((v, i) => v * gains[i]));
+}
+
+// ln(cosh z), stable for large z.
+const lncosh = (z: number) => Math.abs(z) + Math.log1p(Math.exp(-2 * Math.abs(z))) - Math.LN2;
+
+// tanh saturation with first-order antiderivative anti-aliasing, blended with the dry signal.
+function saturate(ch: Float32Array[], mix: number, drive: number): Float32Array[] {
+  if (mix <= 0) return ch;
+  return ch.map((c) => {
+    const out = new Float32Array(c.length);
+    let prev = 0;
+    let prevF = 0;
+    for (let i = 0; i < c.length; i++) {
+      const x = c[i] * drive;
+      const F = lncosh(x);
+      const wet = Math.abs(x - prev) > 1e-5 ? (F - prevF) / (x - prev) : Math.tanh((x + prev) / 2);
+      out[i] = (1 - mix) * c[i] + (mix * wet) / drive;
+      prev = x;
+      prevF = F;
+    }
+    return out;
+  });
+}
+
+// Peak soft clipper used by "loud": shaves transients so the limiter works less.
+function softClip(ch: Float32Array[], thresholdDb: number): Float32Array[] {
+  const T = toLin(thresholdDb);
+  const knee = T * 0.7;
+  return ch.map((c) =>
+    c.map((v) => {
+      const a = Math.abs(v);
+      return a <= knee ? v : Math.sign(v) * (knee + (T - knee) * Math.tanh((a - knee) / (T - knee)));
+    }),
+  );
+}
+
+export function processAudio(input: Float32Array[], sr: number, p: ResolvedParams): Float32Array[] {
+  const m = p.macros;
+  const amt = (id: MacroId) => m[id] / 100;
+  const inGain = toLin(p.inputGainDb);
+  const each = (ch: Float32Array[], f: Biquad) => ch.map((c) => biquad(c, f));
+
+  // Subsonic filter: DC and rumble below 22 Hz only eat headroom.
+  let ch: Float32Array[] = each(input.map((c) => c.map((v) => v * inGain)), highpass(sr, 22, Math.SQRT1_2));
+
+  // Tone.
+  if (m.clean > 0) ch = each(ch, peaking(sr, 300, -4 * amt('clean'), 0.9));
+  if (m.bass > 0) ch = each(ch, lowShelf(sr, 100, 6 * amt('bass')));
+  if (m.midFocus > 0) ch = each(ch, peaking(sr, 1800, 4 * amt('midFocus'), 0.8));
+  if (m.turbo > 0) ch = each(ch, highShelf(sr, Math.min(9000, sr * 0.4), 4 * amt('turbo')));
+
+  ch = widen(ch, sr, amt('wide'));
+
+  // Punch: ratio 1:1 to 3:1, threshold set relative to this track's own loudness.
+  if (m.dynamics > 0) {
+    const level = measureLufs(ch, sr);
+    if (Number.isFinite(level)) {
+      ch = compress(ch, sr, 1 + 2 * amt('dynamics'), level - 3 - 5 * amt('dynamics'), 60 + 340 * amt('memory'));
+    }
+  }
+
+  ch = saturate(ch, 0.6 * amt('analog'), 1 + 2 * amt('analog'));
+
+  // Loudness: gain to target, limit, measure, correct. The limiter eats level, so up to 3 passes.
+  const measured = measureLufs(ch, sr);
+  let gainDb = Number.isFinite(measured) ? Math.max(-30, Math.min(30, p.targetLufs - measured)) : 0;
+  const maxGain = gainDb + 6;
+  const releaseMs = 50 + 350 * amt('memory');
+  const ceiling = toLin(CEILING_DB - 0.1);
+  let out = ch;
+  for (let pass = 0; pass < 3; pass++) {
+    const g = toLin(gainDb);
+    let driven = ch.map((c) => c.map((v) => v * g));
+    if (m.loud > 0) driven = softClip(driven, CEILING_DB - 5 * amt('loud'));
+    out = limit(driven, sr, ceiling, releaseMs);
+    const error = p.targetLufs - measureLufs(out, sr);
+    if (!Number.isFinite(error) || Math.abs(error) < 0.2 || gainDb >= maxGain) break;
+    gainDb = Math.min(maxGain, gainDb + error);
+  }
+  return out;
 }

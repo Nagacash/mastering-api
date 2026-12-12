@@ -60,11 +60,12 @@ export function parseWav(buf: Uint8Array): Audio {
   return { sampleRate: fmt.sampleRate, channels };
 }
 
-// 16-bit PCM WAV writer.
-export function writeWav(channels: Float32Array[], sampleRate: number): Uint8Array {
+// PCM WAV writer: 24-bit by default, 16-bit with TPDF dither.
+export function writeWav(channels: Float32Array[], sampleRate: number, bits: 16 | 24 = 24): Uint8Array {
   const nch = channels.length;
   const frames = channels[0]?.length ?? 0;
-  const dataSize = frames * nch * 2;
+  const bytes = bits / 8;
+  const dataSize = frames * nch * bytes;
   const out = new Uint8Array(44 + dataSize);
   const dv = new DataView(out.buffer);
   const put = (off: number, s: string) => {
@@ -78,17 +79,25 @@ export function writeWav(channels: Float32Array[], sampleRate: number): Uint8Arr
   dv.setUint16(20, 1, true);
   dv.setUint16(22, nch, true);
   dv.setUint32(24, sampleRate, true);
-  dv.setUint32(28, sampleRate * nch * 2, true);
-  dv.setUint16(32, nch * 2, true);
-  dv.setUint16(34, 16, true);
+  dv.setUint32(28, sampleRate * nch * bytes, true);
+  dv.setUint16(32, nch * bytes, true);
+  dv.setUint16(34, bits, true);
   put(36, 'data');
   dv.setUint32(40, dataSize, true);
   let pos = 44;
   for (let i = 0; i < frames; i++) {
     for (let c = 0; c < nch; c++) {
       const v = Math.max(-1, Math.min(1, channels[c][i]));
-      dv.setInt16(pos, Math.round(v < 0 ? v * 32768 : v * 32767), true);
-      pos += 2;
+      if (bits === 16) {
+        const dithered = v * 32767 + Math.random() - Math.random();
+        dv.setInt16(pos, Math.max(-32768, Math.min(32767, Math.round(dithered))), true);
+      } else {
+        const s = Math.round(v * 8388607);
+        dv.setUint8(pos, s & 0xff);
+        dv.setUint8(pos + 1, (s >> 8) & 0xff);
+        dv.setUint8(pos + 2, (s >> 16) & 0xff);
+      }
+      pos += bytes;
     }
   }
   return out;

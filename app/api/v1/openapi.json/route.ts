@@ -80,7 +80,7 @@ export function GET() {
                     targetLufs: { type: 'number', minimum: -24, maximum: -2 },
                     inputGainDb: { type: 'number', minimum: -24, maximum: 24 },
                     macroTrims: { type: 'string', description: 'JSON object, values -50..50' },
-                    macrosAbsolute: { type: 'string', description: 'JSON object, values 0..100' },
+                    macrosAbsolute: { type: 'string', description: 'JSON object, values 0..100 (0 = off)' },
                     webhookUrl: { type: 'string', format: 'uri' },
                   },
                 },
