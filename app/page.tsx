@@ -1,7 +1,8 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import Visualizer from './components/Visualizer';
 import { PACKS, price } from '@/lib/packs';
-import { LOUDNESS, MACRO_IDS, MACRO_INFO, PRESETS } from '@/lib/presets';
+import { LOUDNESS, MACRO_IDS, MACRO_INFO, PRESETS, resolveMacros } from '@/lib/presets';
 
 export default function Landing() {
   return (
@@ -39,21 +40,36 @@ export default function Landing() {
         </ol>
       </section>
 
-      <section className="panel">
+      <section>
         <h2>Seven styles to start from</h2>
-        <dl className="styles">
-          {PRESETS.map((p) => (
-            <div key={p.id}>
-              <dt>{p.name}</dt>
-              <dd>{p.description}</dd>
-            </div>
-          ))}
-        </dl>
+        <p className="muted">The bars show how far each style turns the ten knobs below, in the same order.</p>
+        <ul className="styles">
+          {PRESETS.map((p) => {
+            const set = resolveMacros(p.id);
+            return (
+              <li key={p.id}>
+                <h3>{p.name}</h3>
+                <p>{p.description}</p>
+                <div className="bars" aria-hidden="true">
+                  {MACRO_IDS.map((id) => (
+                    <i key={id} title={MACRO_INFO[id].label} style={{ '--v': set[id] / 100 } as CSSProperties} />
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section>
         <h2>Ten knobs to make it yours</h2>
-        <dl className="help">
+        <dl className="faceplate">
           {MACRO_IDS.map((id) => (
             <div key={id}>
-              <dt>{MACRO_INFO[id].label}</dt>
+              <dt>
+                <span className="mini" aria-hidden="true" />
+                {MACRO_INFO[id].label}
+              </dt>
               <dd>{MACRO_INFO[id].does}</dd>
             </div>
           ))}
