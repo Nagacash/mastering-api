@@ -15,7 +15,7 @@ export default function Impressum() {
         Germany
       </p>
       <h2>Contact</h2>
-      <p>Email: <a href="mailto:chosenfewrecords@hotmail.de">chosenfewrecords@hotmail.de</a></p>
+      <p>Email: <a href="mailto:maurice@nagacodex.cloud">maurice@nagacodex.cloud</a></p>
       <h2>Tax number</h2>
       <p>48/098/00224</p>
       <h2>Consumer dispute resolution</h2>

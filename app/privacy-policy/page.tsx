@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
       <h2>Who is responsible</h2>
       <p>
         Maurice Holda, Bei Schuldts Stift 2, 20355 Hamburg, Germany.<br />
-        <a href="mailto:chosenfewrecords@hotmail.de">chosenfewrecords@hotmail.de</a> · <Link href="/impressum">Impressum</Link>
+        <a href="mailto:maurice@nagacodex.cloud">maurice@nagacodex.cloud</a> · <Link href="/impressum">Impressum</Link>
       </p>
 
       <h2>Your songs</h2>
