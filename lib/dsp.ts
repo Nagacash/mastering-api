@@ -8,6 +8,7 @@ export type ResolvedParams = {
   inputGainDb: number;
   targetLufs: number;
   macros: Record<MacroId, number>;
+  profile?: number[]; // band levels of the whole track, so a short preview gets the same auto tone
 };
 
 export type Biquad = { b0: number; b1: number; b2: number; a1: number; a2: number };
@@ -37,6 +38,13 @@ export function peaking(fs: number, f0: number, gainDb: number, q: number): Biqu
   const c = Math.cos(w);
   const al = Math.sin(w) / (2 * q);
   return norm(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
+}
+
+export function lowpass(fs: number, f0: number, q: number): Biquad {
+  const w = (TAU * f0) / fs;
+  const c = Math.cos(w);
+  const al = Math.sin(w) / (2 * q);
+  return norm((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
 }
 
 export function lowShelf(fs: number, f0: number, gainDb: number): Biquad {
@@ -228,8 +236,9 @@ function widen(ch: Float32Array[], sr: number, amount: number): Float32Array[] {
   const n = l.length;
   const side = new Float32Array(n);
   for (let i = 0; i < n; i++) side[i] = (l[i] - r[i]) / 2;
-  const s = biquad(side, highpass(sr, 120, Math.SQRT1_2));
-  const g = 1 + amount;
+  let s = biquad(side, highpass(sr, 120, Math.SQRT1_2));
+  s = biquad(s, highShelf(sr, Math.min(5000, sr * 0.3), 3 * amount));
+  const g = 1 + 1.5 * amount;
   const L = new Float32Array(n);
   const R = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -240,13 +249,51 @@ function widen(ch: Float32Array[], sr: number, amount: number): Float32Array[] {
   return [L, R];
 }
 
-// Stereo-linked compressor with a slow attack so transients punch through.
-function compress(ch: Float32Array[], sr: number, ratio: number, thresholdDb: number, releaseMs: number): Float32Array[] {
-  if (ratio <= 1) return ch;
+// Six bands for tone analysis. TONE_TARGET is a typical balanced master: level per octave, relative dB.
+export const BAND_EDGES = [30, 120, 350, 1200, 4000, 9000, 18000];
+const TONE_TARGET = [3, 1, 0, -2.5, -6, -10];
+
+export function bandLevels(ch: Float32Array[], sr: number): number[] {
   const n = ch[0].length;
-  const att = Math.exp(-1 / (0.03 * sr));
+  const mono = new Float32Array(n);
+  for (const c of ch) for (let i = 0; i < n; i++) mono[i] += c[i] / ch.length;
+  return TONE_TARGET.map((_, b) => {
+    const lo = BAND_EDGES[b];
+    const hi = Math.min(BAND_EDGES[b + 1], sr * 0.45);
+    let x = biquad(biquad(mono, highpass(sr, lo, Math.SQRT1_2)), highpass(sr, lo, Math.SQRT1_2));
+    x = biquad(biquad(x, lowpass(sr, hi, Math.SQRT1_2)), lowpass(sr, hi, Math.SQRT1_2));
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += x[i] * x[i];
+    return 10 * Math.log10(sum / n / Math.log2(Math.max(1.1, hi / lo)) + 1e-12);
+  });
+}
+
+// Moves the mix part of the way towards TONE_TARGET, at most 6 dB per band.
+function autoTone(ch: Float32Array[], sr: number, amount: number, levels: number[]): Float32Array[] {
+  const ref = (levels[1] + levels[2] + levels[3]) / 3;
+  const refT = (TONE_TARGET[1] + TONE_TARGET[2] + TONE_TARGET[3]) / 3;
+  const gain = levels.map((l, i) => Math.max(-6, Math.min(i >= 4 ? 5 : 6, (TONE_TARGET[i] - refT - (l - ref)) * 0.7)) * amount);
+  const filters = [
+    lowShelf(sr, 120, gain[0]),
+    peaking(sr, 210, gain[1], 0.9),
+    peaking(sr, 650, gain[2], 0.8),
+    peaking(sr, 2200, gain[3], 0.8),
+    peaking(sr, 6000, gain[4], 0.9),
+    highShelf(sr, Math.min(9500, sr * 0.4), gain[5]),
+  ];
+  return filters.reduce((x, f) => x.map((c) => biquad(c, f)), ch);
+}
+
+// Stereo-linked compressor. Its threshold sits relative to the band's own average level.
+function compress(ch: Float32Array[], sr: number, ratio: number, aboveRmsDb: number, attackMs: number, releaseMs: number): Float32Array[] {
+  const n = ch[0].length;
+  let sum = 0;
+  for (const c of ch) for (let i = 0; i < n; i++) sum += c[i] * c[i];
+  const rms = Math.sqrt(sum / (n * ch.length));
+  if (!(rms > 1e-5)) return ch;
+  const thr = rms * toLin(aboveRmsDb);
+  const att = Math.exp(-1 / ((attackMs / 1000) * sr));
   const rel = Math.exp(-1 / ((releaseMs / 1000) * sr));
-  const thr = toLin(thresholdDb);
   const gains = new Float32Array(n);
   let lvl = 0;
   for (let i = 0; i < n; i++) {
@@ -258,21 +305,45 @@ function compress(ch: Float32Array[], sr: number, ratio: number, thresholdDb: nu
   return ch.map((c) => c.map((v, i) => v * gains[i]));
 }
 
+// Three bands (Linkwitz-Riley at 150 Hz and 4 kHz), each compressed on its own, then summed.
+function multiband(ch: Float32Array[], sr: number, amount: number, releaseMs: number): Float32Array[] {
+  if (amount <= 0) return ch;
+  const Q = Math.SQRT1_2;
+  const lr = (x: Float32Array[], f: Biquad) => x.map((c) => biquad(biquad(c, f), f));
+  const split = Math.min(4000, sr * 0.35);
+  const rest = lr(ch, highpass(sr, 150, Q));
+  const bands = [
+    { x: lr(ch, lowpass(sr, 150, Q)), attack: 30, release: releaseMs * 1.5 },
+    { x: lr(rest, lowpass(sr, split, Q)), attack: 15, release: releaseMs },
+    { x: lr(rest, highpass(sr, split, Q)), attack: 4, release: releaseMs * 0.6 },
+  ];
+  const out = ch.map((c) => new Float32Array(c.length));
+  for (const band of bands) {
+    const y = compress(band.x, sr, 1 + 3 * amount, 7 - 7 * amount, band.attack, band.release);
+    y.forEach((c, k) => {
+      for (let i = 0; i < c.length; i++) out[k][i] += c[i];
+    });
+  }
+  return out;
+}
+
 // ln(cosh z), stable for large z.
 const lncosh = (z: number) => Math.abs(z) + Math.log1p(Math.exp(-2 * Math.abs(z))) - Math.LN2;
+
+const BIAS = 0.2; // off-centre drive gives even harmonics, the "warm" part
 
 // tanh saturation with first-order antiderivative anti-aliasing, blended with the dry signal.
 function saturate(ch: Float32Array[], mix: number, drive: number): Float32Array[] {
   if (mix <= 0) return ch;
   return ch.map((c) => {
     const out = new Float32Array(c.length);
-    let prev = 0;
-    let prevF = 0;
+    let prev = BIAS;
+    let prevF = lncosh(BIAS);
     for (let i = 0; i < c.length; i++) {
-      const x = c[i] * drive;
+      const x = c[i] * drive + BIAS;
       const F = lncosh(x);
       const wet = Math.abs(x - prev) > 1e-5 ? (F - prevF) / (x - prev) : Math.tanh((x + prev) / 2);
-      out[i] = (1 - mix) * c[i] + (mix * wet) / drive;
+      out[i] = (1 - mix) * c[i] + (mix * (wet - Math.tanh(BIAS))) / drive;
       prev = x;
       prevF = F;
     }
@@ -301,35 +372,40 @@ export function processAudio(input: Float32Array[], sr: number, p: ResolvedParam
   // Subsonic filter: DC and rumble below 22 Hz only eat headroom.
   let ch: Float32Array[] = each(input.map((c) => c.map((v) => v * inGain)), highpass(sr, 22, Math.SQRT1_2));
 
-  // Tone.
-  if (m.clean > 0) ch = each(ch, peaking(sr, 300, -4 * amt('clean'), 0.9));
-  if (m.bass > 0) ch = each(ch, lowShelf(sr, 100, 6 * amt('bass')));
-  if (m.midFocus > 0) ch = each(ch, peaking(sr, 1800, 4 * amt('midFocus'), 0.8));
-  if (m.turbo > 0) ch = each(ch, highShelf(sr, Math.min(9000, sr * 0.4), 4 * amt('turbo')));
+  // Tone: automatic correction first, then the knobs on top.
+  if (m.balance > 0) ch = autoTone(ch, sr, amt('balance'), p.profile ?? bandLevels(input, sr));
+  if (m.clean > 0) ch = each(ch, peaking(sr, 300, -8 * amt('clean'), 0.9));
+  if (m.bass > 0) ch = each(ch, lowShelf(sr, 110, 10 * amt('bass')));
+  if (m.midFocus > 0) ch = each(ch, peaking(sr, 1800, 8 * amt('midFocus'), 0.8));
+  if (m.turbo > 0) ch = each(ch, highShelf(sr, Math.min(8000, sr * 0.4), 9 * amt('turbo')));
 
   ch = widen(ch, sr, amt('wide'));
+  ch = multiband(ch, sr, amt('dynamics'), 60 + 340 * amt('memory'));
 
-  // Punch: ratio 1:1 to 3:1, threshold set relative to this track's own loudness.
-  if (m.dynamics > 0) {
-    const level = measureLufs(ch, sr);
-    if (Number.isFinite(level)) {
-      ch = compress(ch, sr, 1 + 2 * amt('dynamics'), level - 3 - 5 * amt('dynamics'), 60 + 340 * amt('memory'));
-    }
+  if (m.analog > 0) {
+    // Scale the drive to the track, so quiet and hot mixes saturate alike.
+    let peak = 1e-6;
+    for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));
+    ch = saturate(ch.map((c) => c.map((v) => v / peak)), 0.9 * amt('analog'), 1 + 3 * amt('analog')).map((c) => c.map((v) => v * peak));
+    ch = each(ch, highpass(sr, 22, Math.SQRT1_2));
+    ch = each(ch, peaking(sr, 80, 2 * amt('analog'), 0.9));
+    ch = each(ch, highShelf(sr, Math.min(11000, sr * 0.4), -3 * amt('analog')));
   }
 
-  ch = saturate(ch, 0.6 * amt('analog'), 1 + 2 * amt('analog'));
-
-  // Loudness: gain to target, limit, measure, correct. The limiter eats level, so up to 3 passes.
+  // Loudness: gain to target, limit, measure, correct. The limiter eats level, so repeat until close.
   const measured = measureLufs(ch, sr);
   let gainDb = Number.isFinite(measured) ? Math.max(-30, Math.min(30, p.targetLufs - measured)) : 0;
-  const maxGain = gainDb + 6;
+  // Release-level targets (above -12 LUFS) need clipping ahead of the limiter, or it pumps and stalls short of them.
+  const push = Math.min(1, Math.max(0, (p.targetLufs + 12) / 5));
+  const clip = Math.max(amt('loud'), push);
+  const maxGain = gainDb + 6 + 10 * push;
   const releaseMs = 50 + 350 * amt('memory');
   const ceiling = toLin(CEILING_DB - 0.1);
   let out = ch;
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < (push > 0 ? 8 : 3); pass++) {
     const g = toLin(gainDb);
     let driven: Float32Array[] = ch.map((c) => c.map((v) => v * g));
-    if (m.loud > 0) driven = softClip(driven, CEILING_DB - 5 * amt('loud'));
+    if (clip > 0) driven = softClip(driven, CEILING_DB - Math.max(8 * amt('loud'), 5 * push));
     out = limit(driven, sr, ceiling, releaseMs);
     const error = p.targetLufs - measureLufs(out, sr);
     if (!Number.isFinite(error) || Math.abs(error) < 0.2 || gainDb >= maxGain) break;

@@ -35,18 +35,18 @@ export default function Waveform({ peaks, duration, start, length, onStart, posi
       g.clearRect(0, 0, w, h);
       const from = (start / duration) * w;
       const span = (Math.min(length, duration) / duration) * w;
-      g.fillStyle = 'rgba(124, 86, 255, 0.16)';
+      g.fillStyle = 'rgba(255, 93, 122, 0.16)';
       g.fillRect(from, 0, span, h);
       const step = w / peaks.length;
       peaks.forEach((p, i) => {
         const x = i * step;
-        g.fillStyle = x >= from && x <= from + span ? '#6a45e8' : '#c9c0ee';
+        g.fillStyle = x >= from && x <= from + span ? '#6d35e8' : '#d8cde8';
         const bar = Math.max(dpr, p * h * 0.92);
         g.fillRect(x, (h - bar) / 2, Math.max(1, step * 0.65), bar);
       });
       const pos = positionRef.current();
       if (pos !== null) {
-        g.fillStyle = '#211a44';
+        g.fillStyle = '#220d33';
         g.fillRect(((start + pos) / duration) * w, 0, 2 * dpr, h);
       }
     };

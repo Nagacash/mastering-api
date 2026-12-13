@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ClerkProvider } from '@clerk/nextjs';
-import { Baloo_2, Figtree } from 'next/font/google';
+import { Plus_Jakarta_Sans, Sora } from 'next/font/google';
 import Link from 'next/link';
 import AuthControls from './components/AuthControls';
 import Nav from './components/Nav';
 import './globals.css';
 
-const display = Baloo_2({ subsets: ['latin'], variable: '--font-display' });
-const body = Figtree({ subsets: ['latin'], variable: '--font-body' });
+const display = Sora({ subsets: ['latin'], variable: '--font-display' });
+const body = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-body' });
 
 export const metadata: Metadata = {
   title: 'Naga Master',
@@ -21,7 +21,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const shell = (
     <div className="shell">
       <header className="top">
-        <Link href="/" className="brand">Naga Master</Link>
+        <Link href="/" className="brand">
+          <img src="/logo.png" alt="" width={40} height={40} />
+          Naga Master
+        </Link>
         <Nav />
         {clerk && <AuthControls />}
       </header>
@@ -32,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body>
         {clerk ? (
-          <ClerkProvider appearance={{ variables: { colorPrimary: '#6a45e8' } }}>{shell}</ClerkProvider>
+          <ClerkProvider appearance={{ variables: { colorPrimary: '#6d35e8' } }}>{shell}</ClerkProvider>
         ) : (
           shell
         )}

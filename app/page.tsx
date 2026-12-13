@@ -1,21 +1,32 @@
 import Link from 'next/link';
-import Stage from './components/Stage';
-import { MACRO_IDS, MACRO_INFO, PRESETS } from '@/lib/presets';
+import Visualizer from './components/Visualizer';
+import { LOUDNESS, MACRO_IDS, MACRO_INFO, PRESETS } from '@/lib/presets';
 
 export default function Landing() {
   return (
     <div className="landing">
-      <section className="stage hero">
-        <h1>Master your track and hear every move</h1>
-        <p className="lede">
-          Turn the knobs while your mix plays, compare it with the original at the same loudness, then export a 24-bit WAV.
-        </p>
-        <Stage analyser={null} color="#ff5fa2" />
-        <div className="actions">
-          <Link className="key primary big" href="/studio">Open the studio</Link>
-          <Link className="key big" href="/api">Use the API</Link>
+      <section className="hero">
+        <div className="hero-copy">
+          <h1>Loud, wide, finished. Hear it before you print it.</h1>
+          <p className="lede">
+            Turn the knobs while your mix plays, compare it with the original, then export a 24-bit WAV at streaming or club level.
+          </p>
+          <div className="actions">
+            <Link className="key primary big" href="/studio">Open the studio <span className="go" aria-hidden="true">↗</span></Link>
+            <Link className="key big" href="/api">Use the API</Link>
+          </div>
+          <ul className="chips" aria-label="Loudness choices">
+            {LOUDNESS.slice(0, 4).map((l) => (
+              <li key={l.label}><strong>{l.lufs}</strong> {l.label}</li>
+            ))}
+          </ul>
         </div>
-        <p className="muted">In the studio, your audio stays on your computer.</p>
+        <figure className="portrait">
+          <img src="/producer.jpg" alt="A music producer in cream headphones, eyes closed, listening" width={1197} height={1600} />
+          <figcaption>
+            <Visualizer analyser={null} mastered />
+          </figcaption>
+        </figure>
       </section>
 
       <section>
@@ -23,12 +34,12 @@ export default function Landing() {
         <ol className="steps">
           <li><strong>Drop in your mix.</strong> WAV, MP3, FLAC or M4A.</li>
           <li><strong>Shape it by ear.</strong> Pick a style, turn the knobs and flip between original and mastered while it loops.</li>
-          <li><strong>Export.</strong> Set a loudness target for streaming, podcast or film and download the file.</li>
+          <li><strong>Export.</strong> Pick a level from -7 club to -24 film and download the file.</li>
         </ol>
       </section>
 
       <section className="panel">
-        <h2>Five styles to start from</h2>
+        <h2>Seven styles to start from</h2>
         <dl className="styles">
           {PRESETS.map((p) => (
             <div key={p.id}>
@@ -37,7 +48,7 @@ export default function Landing() {
             </div>
           ))}
         </dl>
-        <h2>Nine knobs to make it yours</h2>
+        <h2>Ten knobs to make it yours</h2>
         <dl className="help">
           {MACRO_IDS.map((id) => (
             <div key={id}>

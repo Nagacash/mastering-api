@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Show, SignInButton } from '@clerk/nextjs';
+import Changes from '../components/Changes';
 import Knob from '../components/Knob';
-import Stage from '../components/Stage';
+import Visualizer from '../components/Visualizer';
 import Waveform from '../components/Waveform';
-import { MACRO_IDS, MACRO_INFO, MODE_TARGETS, PRESETS, resolveMacros, type Mode } from '@/lib/presets';
+import { LOUDNESS, MACRO_IDS, MACRO_INFO, MODE_TARGETS, PRESETS, resolveMacros } from '@/lib/presets';
 import { parseWav } from '@/lib/wav';
-import type { FromWorker, ToWorker } from '@/lib/master.worker';
+import type { Analysis, FromWorker, ToWorker } from '@/lib/master.worker';
 
 const PREVIEW_SECONDS = 15;
+const SONG_LUFS = -9; // studio default for music: a release-level master
+const signInRequired = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 type Side = 'original' | 'mastered';
 type Track = { name: string; duration: number; sampleRate: number; peaks: number[]; lufs: number };
 type Stats = { lufs: number; originalLufs: number; peak: number };
@@ -32,8 +36,8 @@ export default function Studio() {
   const [loading, setLoading] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [presetId, setPresetId] = useState(PRESETS[0].id);
-  const [mode, setMode] = useState<Mode>('song');
-  const [targetLufs, setTargetLufs] = useState<number>(MODE_TARGETS.song);
+  const [targetLufs, setTargetLufs] = useState<number>(SONG_LUFS);
+  const [analysis, setAnalysis] = useState<{ before: Analysis; after: Analysis } | null>(null);
   const [inputGainDb, setInputGainDb] = useState(0);
   const [macros, setMacros] = useState(() => resolveMacros(PRESETS[0].id));
   const [start, setStart] = useState(0);
@@ -172,6 +176,7 @@ export default function Studio() {
     };
     stateRef.current.stats = next;
     setStats(next);
+    setAnalysis({ before: msg.before, after: msg.after });
     if (stateRef.current.playing) startSide(stateRef.current.side);
     if (job.dirty) {
       job.dirty = false;
@@ -207,6 +212,7 @@ export default function Studio() {
     setError(null);
     setTrack(null);
     setStats(null);
+    setAnalysis(null);
     setFull(null);
     setStart(0);
     setLoading(file.name);
@@ -248,9 +254,9 @@ export default function Studio() {
 
   function choosePreset(id: string) {
     const p = PRESETS.find((x) => x.id === id)!;
+    // Keep the chosen loudness when switching between music styles.
+    if (p.mode !== PRESETS.find((x) => x.id === presetId)!.mode) setTargetLufs(p.mode === 'song' ? SONG_LUFS : MODE_TARGETS[p.mode]);
     setPresetId(id);
-    setMode(p.mode);
-    setTargetLufs(MODE_TARGETS[p.mode]);
     setMacros(resolveMacros(id));
   }
 
@@ -301,26 +307,31 @@ export default function Studio() {
       }}
     >
       <section className={`stage ${dragOver ? 'over' : ''}`}>
-        <h1>{track ? track.name : 'Hear your master before you make it'}</h1>
-        <p className="lede">
-          {track
-            ? `${clock(track.duration)}, ${(track.sampleRate / 1000).toFixed(1)} kHz, ${fmt(track.lufs)} LUFS as loaded`
-            : 'Drop in a mix, turn the knobs while it plays, then export. Your audio stays on this computer.'}
-        </p>
-        <Stage analyser={playing ? analyser : null} color={side === 'mastered' ? '#7c56ff' : '#ff8a3d'} />
-        <label className={`key ${track ? 'quiet' : 'primary'}`}>
-          {loading ? `Reading ${loading}…` : track ? 'Load another track' : 'Choose a track'}
-          <input
-            type="file"
-            accept="audio/*,.wav,.mp3,.flac,.m4a,.aif,.aiff"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void load(f);
-              e.target.value = '';
-            }}
-          />
-        </label>
+        <div className="stage-head">
+          <img src="/producer.jpg" alt="" className="avatar" />
+          <div>
+            <h1>{track ? track.name : 'Drop your mix here'}</h1>
+            <p className="lede">
+              {track
+                ? `${clock(track.duration)}, ${(track.sampleRate / 1000).toFixed(1)} kHz, ${fmt(track.lufs)} LUFS as loaded`
+                : 'Hear it mastered while you turn the knobs. Your audio stays on this computer.'}
+            </p>
+          </div>
+          <label className={`key ${track ? '' : 'primary'}`}>
+            {loading ? `Reading ${loading}…` : track ? 'Load another track' : 'Choose a track'}
+            <input
+              type="file"
+              accept="audio/*,.wav,.mp3,.flac,.m4a,.aif,.aiff"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void load(f);
+                e.target.value = '';
+              }}
+            />
+          </label>
+        </div>
+        <Visualizer analyser={playing ? analyser : null} mastered={side === 'mastered'} />
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
@@ -353,7 +364,27 @@ export default function Studio() {
         </section>
       )}
 
+      {track && analysis && (
+        <section className="panel">
+          <Changes before={analysis.before} after={analysis.after} />
+        </section>
+      )}
+
       <section className="rack" aria-label="Sound">
+        <h2>Loudness</h2>
+        <div className="levels" role="group" aria-label="Loudness">
+          {LOUDNESS.map((l) => (
+            <button key={l.label} className="level" aria-pressed={targetLufs === l.lufs} onClick={() => setTargetLufs(l.lufs)}>
+              <strong>{l.lufs}</strong>
+              <span>{l.label}</span>
+              <small>{l.use}</small>
+            </button>
+          ))}
+        </div>
+        <p className="muted">
+          Spotify turns louder masters down to about -14 on playback. Turn off “Match loudness” to hear the full level.
+        </p>
+        <h2>Sound</h2>
         <div className="presets" role="group" aria-label="Style">
           {PRESETS.map((p) => (
             <button key={p.id} className="key" aria-pressed={presetId === p.id} title={p.description} onClick={() => choosePreset(p.id)}>
@@ -377,27 +408,12 @@ export default function Studio() {
 
         <div className="faders">
           <label>
-            <span>Loudness target <output>{targetLufs} LUFS</output></span>
-            <input type="range" min={-24} max={-8} step={0.5} value={targetLufs} onChange={(e) => setTargetLufs(Number(e.target.value))} />
+            <span>Exact loudness <output>{targetLufs} LUFS</output></span>
+            <input type="range" min={-24} max={-6} step={0.5} value={targetLufs} onChange={(e) => setTargetLufs(Number(e.target.value))} />
           </label>
           <label>
             <span>Input gain <output>{inputGainDb > 0 ? '+' : ''}{inputGainDb} dB</output></span>
             <input type="range" min={-12} max={12} step={0.5} value={inputGainDb} onChange={(e) => setInputGainDb(Number(e.target.value))} />
-          </label>
-          <label>
-            <span>Made for</span>
-            <select
-              value={mode}
-              onChange={(e) => {
-                const m = e.target.value as Mode;
-                setMode(m);
-                setTargetLufs(MODE_TARGETS[m]);
-              }}
-            >
-              <option value="song">Music streaming (-14)</option>
-              <option value="podcast">Podcast (-16)</option>
-              <option value="film">Film (-24)</option>
-            </select>
           </label>
         </div>
 
@@ -413,9 +429,24 @@ export default function Studio() {
       </section>
 
       <section className="export">
+        {signInRequired ? (
+          <>
+            <Show when="signed-in">
         <button className="key primary big" onClick={exportFull} disabled={!track || exporting}>
           {exporting ? 'Mastering the full track…' : 'Master full track'}
         </button>
+            </Show>
+            <Show when="signed-out">
+              <SignInButton mode="modal">
+                <button className="key primary big">Sign in to master the full track</button>
+              </SignInButton>
+            </Show>
+          </>
+        ) : (
+        <button className="key primary big" onClick={exportFull} disabled={!track || exporting}>
+          {exporting ? 'Mastering the full track…' : 'Master full track'}
+        </button>
+        )}
         {!track && <p className="muted">Load a track first.</p>}
         {full && (
           <div className="result" role="status">
