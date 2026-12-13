@@ -351,16 +351,78 @@ function saturate(ch: Float32Array[], mix: number, drive: number): Float32Array[
   });
 }
 
-// Peak soft clipper used by "loud": shaves transients so the limiter works less.
-function softClip(ch: Float32Array[], thresholdDb: number): Float32Array[] {
+// Low-pass for 4x oversampling: windowed sinc, split by phase. OS_TAPS[phase][d + 8] applies to sample n - d.
+const OS_TAPS = (() => {
+  const h = Array.from({ length: 65 }, (_, i) => {
+    const t = ((i - 32) / 4) * 0.92;
+    const window = 0.42 - 0.5 * Math.cos((TAU * i) / 64) + 0.08 * Math.cos((2 * TAU * i) / 64);
+    return (t === 0 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t)) * window;
+  });
+  const sum = h.reduce((x, y) => x + y, 0);
+  return [0, 1, 2, 3].map((r) => Float64Array.from({ length: 17 }, (_, k) => (h[4 * (k - 8) + r + 32] ?? 0) / sum));
+})();
+
+// Peak soft clipper used by "loud": shaves transients so the limiter works less. It works at 4x the
+// sample rate, because clipping at the original rate folds harmonics back down as harsh false tones.
+// Only the clipped-off difference is filtered back, so audio below the knee stays untouched.
+// `fine` is the clean, slower version for the final render. The plain one finds the gain at the same level.
+function softClip(ch: Float32Array[], thresholdDb: number, fine: boolean): Float32Array[] {
   const T = toLin(thresholdDb);
   const knee = T * 0.7;
-  return ch.map((c) =>
-    c.map((v) => {
-      const a = Math.abs(v);
-      return a <= knee ? v : Math.sign(v) * (knee + (T - knee) * Math.tanh((a - knee) / (T - knee)));
-    }),
-  );
+  const shape = (v: number) => {
+    const a = Math.abs(v);
+    return a <= knee ? v : Math.sign(v) * (knee + (T - knee) * Math.tanh((a - knee) / (T - knee)));
+  };
+  return ch.map((c) => {
+    if (!fine) return c.map(shape);
+    const n = c.length;
+    const near = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (Math.abs(c[i]) > knee * 0.6) near.fill(1, Math.max(0, i - 8), i + 9);
+    const out = c.slice();
+    for (let i = 0; i < n; i++) {
+      if (!near[i]) continue;
+      for (const taps of OS_TAPS) {
+        let u = 0;
+        for (let k = 0; k < 17; k++) u += (c[i - k + 8] ?? 0) * taps[k];
+        u *= 4;
+        if (Math.abs(u) <= knee) continue;
+        const cut = shape(u) - u;
+        for (let k = 0; k < 17; k++) {
+          const j = i - k + 8;
+          if (j >= 0 && j < n) out[j] += cut * taps[k];
+        }
+      }
+    }
+    return out;
+  });
+}
+
+// Turns down the 2.5-6.5 kHz region only while it sticks out, which is where mixes sound harsh.
+function deHarsh(ch: Float32Array[], sr: number, amount: number): Float32Array[] {
+  if (amount <= 0) return ch;
+  const n = ch[0].length;
+  const w = (TAU * Math.min(4000, sr * 0.35)) / sr;
+  const alpha = Math.sin(w) / (2 * 0.9);
+  const bandpass = norm(alpha, 0, -alpha, 1 + alpha, -2 * Math.cos(w), 1 - alpha);
+  const bands = ch.map((c) => biquad(c, bandpass));
+  let sum = 0;
+  for (const b of bands) for (let i = 0; i < n; i++) sum += b[i] * b[i];
+  const average = Math.sqrt(sum / (n * ch.length));
+  if (!(average > 1e-6)) return ch;
+  const threshold = average * toLin(6 - 9 * amount); // more amount reaches further into the signal
+  const floor = toLin(-10 * amount);
+  const attack = Math.exp(-1 / (0.003 * sr));
+  const release = Math.exp(-1 / (0.06 * sr));
+  const cut = new Float32Array(n);
+  let level = 0;
+  for (let i = 0; i < n; i++) {
+    let p = 0;
+    for (const b of bands) p = Math.max(p, Math.abs(b[i]));
+    level = p > level ? attack * level + (1 - attack) * p : release * level + (1 - release) * p;
+    cut[i] = level > threshold ? 1 - Math.max(floor, Math.pow(level / threshold, -0.7)) : 0;
+  }
+  // Subtracting part of the band is a clean bell cut that follows the signal.
+  return ch.map((c, k) => c.map((v, i) => v - cut[i] * bands[k][i]));
 }
 
 export function processAudio(input: Float32Array[], sr: number, p: ResolvedParams): Float32Array[] {
@@ -369,8 +431,8 @@ export function processAudio(input: Float32Array[], sr: number, p: ResolvedParam
   const inGain = toLin(p.inputGainDb);
   const each = (ch: Float32Array[], f: Biquad) => ch.map((c) => biquad(c, f));
 
-  // Subsonic filter: DC and rumble below 22 Hz only eat headroom.
-  let ch: Float32Array[] = each(input.map((c) => c.map((v) => v * inGain)), highpass(sr, 22, Math.SQRT1_2));
+  // Rumble filter, 24 dB per octave below 24 Hz: DC and subsonics only eat headroom.
+  let ch: Float32Array[] = each(each(input.map((c) => c.map((v) => v * inGain)), highpass(sr, 24, 0.5412)), highpass(sr, 24, 1.3066));
 
   // Tone: automatic correction first, then the knobs on top.
   if (m.balance > 0) ch = autoTone(ch, sr, amt('balance'), p.profile ?? bandLevels(input, sr));
@@ -379,6 +441,7 @@ export function processAudio(input: Float32Array[], sr: number, p: ResolvedParam
   if (m.midFocus > 0) ch = each(ch, peaking(sr, 1800, 8 * amt('midFocus'), 0.8));
   if (m.turbo > 0) ch = each(ch, highShelf(sr, Math.min(8000, sr * 0.4), 9 * amt('turbo')));
 
+  ch = deHarsh(ch, sr, amt('smooth'));
   ch = widen(ch, sr, amt('wide'));
   ch = multiband(ch, sr, amt('dynamics'), 60 + 340 * amt('memory'));
 
@@ -401,15 +464,23 @@ export function processAudio(input: Float32Array[], sr: number, p: ResolvedParam
   const maxGain = gainDb + 6 + 10 * push;
   const releaseMs = 50 + 350 * amt('memory');
   const ceiling = toLin(CEILING_DB - 0.1);
-  let out = ch;
-  for (let pass = 0; pass < (push > 0 ? 8 : 3); pass++) {
-    const g = toLin(gainDb);
+  const render = (db: number, fine: boolean) => {
+    const g = toLin(db);
     let driven: Float32Array[] = ch.map((c) => c.map((v) => v * g));
-    if (clip > 0) driven = softClip(driven, CEILING_DB - Math.max(8 * amt('loud'), 5 * push));
-    out = limit(driven, sr, ceiling, releaseMs);
-    const error = p.targetLufs - measureLufs(out, sr);
+    if (clip > 0) driven = softClip(driven, CEILING_DB - Math.max(8 * amt('loud'), 5 * push), fine);
+    return limit(driven, sr, ceiling, releaseMs);
+  };
+  // The fine clipper lands a little under the plain one, so the search aims that much higher.
+  const aim = p.targetLufs + (clip > 0 ? 0.2 * push : 0);
+  let out = ch;
+  let used = gainDb;
+  for (let pass = 0; pass < (push > 0 ? 8 : 3); pass++) {
+    used = gainDb;
+    out = render(gainDb, false);
+    const error = aim - measureLufs(out, sr);
     if (!Number.isFinite(error) || Math.abs(error) < 0.2 || gainDb >= maxGain) break;
     gainDb = Math.min(maxGain, gainDb + error);
   }
+  if (clip > 0) out = render(used, true);
   return out;
 }

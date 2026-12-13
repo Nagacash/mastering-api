@@ -47,7 +47,7 @@ export default function Landing() {
 
       <section>
         <h2>Seven styles to start from</h2>
-        <p className="muted">The bars show how far each style turns the ten knobs below, in the same order.</p>
+        <p className="muted">The bars show how far each style turns the eleven knobs below, in the same order.</p>
         <ul className="styles">
           {PRESETS.map((p) => {
             const set = resolveMacros(p.id);
@@ -67,7 +67,7 @@ export default function Landing() {
       </section>
 
       <section>
-        <h2>Ten knobs to make it yours</h2>
+        <h2>Eleven knobs to make it yours</h2>
         <dl className="faceplate">
           {MACRO_IDS.map((id) => (
             <div key={id}>

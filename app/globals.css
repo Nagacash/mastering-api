@@ -160,6 +160,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .bars i { width: 12px; background: linear-gradient(to top, var(--ink) calc(var(--v) * 100%), #e4e4de 0); }
 .faceplate { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--ink); border: 1px solid var(--ink); }
 .faceplate > div { background: var(--surface); padding: 20px 16px; }
+.faceplate > div:last-child:nth-child(5n + 1) { grid-column: 1 / -1; }
 .faceplate dt { display: grid; justify-items: start; gap: 14px; font-weight: 700; margin-bottom: 6px; }
 .faceplate dd { margin: 0; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
 .mini { position: relative; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); }
@@ -192,6 +193,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .tier { grid-template-columns: minmax(0, 1fr); }
   .prices { grid-auto-flow: row; }
   .faceplate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .faceplate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .styles li { grid-template-columns: minmax(0, 1fr); }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .top nav { order: 3; width: 100%; margin: 0; justify-content: space-between; }
