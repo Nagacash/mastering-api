@@ -4,6 +4,11 @@ import Visualizer from './components/Visualizer';
 import { PACKS, price } from '@/lib/packs';
 import { LOUDNESS, MACRO_IDS, MACRO_INFO, PRESETS, resolveMacros } from '@/lib/presets';
 
+const GROUPS = [
+  { title: 'Studio', masters: true, best: 'five', text: 'One credit, one finished 24-bit WAV.', href: '/studio', cta: 'Open the studio' },
+  { title: 'API', masters: false, best: 'api-500', text: 'Billed by the minute of audio you send.', href: '/dashboard/api', cta: 'Get an API key' },
+];
+
 export default function Landing() {
   return (
     <div className="landing">
@@ -76,14 +81,35 @@ export default function Landing() {
         </dl>
       </section>
 
-      <section className="panel">
+      <section>
         <h2>Pricing</h2>
         <p className="muted">Previewing is free. You pay when you download a finished master.</p>
-        <ul className="prices">
-          {PACKS.map((p) => (
-            <li key={p.id}><strong>{price(p.cents)}</strong> {p.name} <small>{p.note}</small></li>
-          ))}
-        </ul>
+        {GROUPS.map((g) => {
+          const packs = PACKS.filter((p) => (p.masters > 0) === g.masters);
+          const unit = (p: (typeof PACKS)[number]) => p.cents / (p.masters || p.minutes);
+          return (
+            <div key={g.title} className="tier">
+              <div>
+                <h3>{g.title}</h3>
+                <p className="muted">{g.text}</p>
+                <Link className="key" href={g.href}>{g.cta}</Link>
+              </div>
+              <ul className="prices">
+                {packs.map((p) => {
+                  const saving = Math.round((1 - unit(p) / unit(packs[0])) * 100);
+                  return (
+                    <li key={p.id} className={p.id === g.best ? 'best' : undefined}>
+                      <span>{p.name}</span>
+                      <strong>{price(p.cents)}</strong>
+                      <small>{p.note}</small>
+                      {saving > 0 && <em>Save {saving}%</em>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </section>
 
       <section className="panel">

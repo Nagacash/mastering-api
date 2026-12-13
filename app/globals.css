@@ -168,10 +168,17 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .pay { display: grid; gap: 8px; justify-items: start; width: 100%; }
 .pay .levels { width: 100%; max-width: 420px; }
 .pay p { margin: 0; }
-.prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
-.prices li { display: grid; gap: 4px; align-content: start; }
-.prices strong { font: 800 1.9rem/1 var(--display); font-stretch: 118%; }
-.prices small { color: var(--muted); }
+.tier { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 24px; padding: 24px 0; border-top: 1px solid var(--ink); }
+.tier h3 { margin: 0 0 4px; font-size: 1.3rem; }
+.tier p { margin: 0 0 14px; }
+.prices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.prices li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--surface); border: 1px solid var(--ink); border-radius: var(--radius); padding: 20px; }
+.prices li.best { background: var(--ink); color: #fff; }
+.prices span { font-weight: 600; }
+.prices strong { font: 800 2.8rem/1 var(--display); font-stretch: 118%; margin: 6px 0; }
+.prices small { color: var(--muted); font-size: 0.9rem; }
+.prices li.best small { color: #cfcfc9; }
+.prices em { font-style: normal; font-weight: 700; font-size: 0.82rem; background: var(--gold); color: var(--ink); padding: 3px 8px; }
 
 .legal { max-width: 68ch; }
 .legal h2 { margin: 32px 0 8px; }
@@ -182,6 +189,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .cookies p { flex: 1 1 320px; margin: 0; }
 
 @media (max-width: 860px) {
+  .tier { grid-template-columns: minmax(0, 1fr); }
+  .prices { grid-auto-flow: row; }
   .faceplate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .styles li { grid-template-columns: minmax(0, 1fr); }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; }
