@@ -208,10 +208,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .faceplate > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .styles li { grid-template-columns: minmax(0, 1fr); }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-  .top nav { order: 3; width: 100%; margin: 0; justify-content: space-between; }
   .top nav a { padding: 8px 9px; font-size: 0.85rem; }
   .top nav svg { display: none; }
-  .auth { margin-left: auto; }
   .changes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stage, .deck, .rack, .target, .panel { padding: 20px; }
   .console { grid-template-columns: minmax(0, 1fr); }
@@ -220,6 +218,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 .langs { display: flex; }
+/* The German and French header needs a second row for the menu below this width. */
+@media (max-width: 1100px) {
+  .top nav { order: 3; width: 100%; margin: 0; }
+  .top .langs { margin-left: auto; }
+}
+@media (max-width: 860px) { .top nav { justify-content: space-between; } }
 .top .langs button { min-height: 32px; padding: 4px 9px; font-size: .75rem; }
 .top .langs button + button { border-left: 0; }
 .top .langs button[aria-pressed='true'] { background: #141414; color: #fff; }
