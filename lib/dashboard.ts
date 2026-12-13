@@ -8,6 +8,8 @@ export type DashboardAccount = {
   balance_minutes: number;
   monthly_spend_cap_minutes: number;
   webhook_secret: string;
+  masters_left: number;
+  is_admin: boolean;
 };
 
 const SIGNUP_MINUTES = Number(process.env.SIGNUP_MINUTES ?? 10);

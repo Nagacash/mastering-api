@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Visualizer from './components/Visualizer';
+import { PACKS, price } from '@/lib/packs';
 import { LOUDNESS, MACRO_IDS, MACRO_INFO, PRESETS } from '@/lib/presets';
 
 export default function Landing() {
@@ -57,6 +58,16 @@ export default function Landing() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section className="panel">
+        <h2>Pricing</h2>
+        <p className="muted">Previewing is free. You pay when you download a finished master.</p>
+        <ul className="prices">
+          {PACKS.map((p) => (
+            <li key={p.id}><strong>{price(p.cents)}</strong> {p.name} <small>{p.note}</small></li>
+          ))}
+        </ul>
       </section>
 
       <section className="panel">

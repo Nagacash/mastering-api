@@ -172,6 +172,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .styles dt { font-weight: 700; }
 .styles dd { margin: 0; color: var(--muted); font-size: 0.9rem; }
 
+.pay { display: grid; gap: 8px; justify-items: start; width: 100%; }
+.pay .levels { width: 100%; max-width: 420px; }
+.pay p { margin: 0; }
+.prices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
+.prices li { display: grid; gap: 4px; align-content: start; }
+.prices strong { font: 700 1.9rem/1 var(--display); letter-spacing: -0.04em; }
+.prices small { color: var(--muted); }
+
 @media (max-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .top { position: static; border-radius: 26px; }

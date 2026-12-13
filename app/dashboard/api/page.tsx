@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { SignInButton, useAuth, useClerk } from '@clerk/nextjs';
+import Packs from '../../components/Packs';
+import { useAccountApi } from '../../components/useAccountApi';
 
 const configured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
@@ -12,6 +14,8 @@ type Data = {
   webhookSecret: string;
   keys: { id: string; key_prefix: string; created_at: string }[];
   masters: { id: string; status: string; presetId: string; billedMinutes: number | null; createdAt: string }[];
+  mastersLeft: number;
+  isAdmin: boolean;
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString();
@@ -21,7 +25,7 @@ export default function DashboardApi() {
     <div className="grid">
       <div>
         <h1>Keys and usage</h1>
-        <p className="muted">Create API keys, watch your minutes and set a monthly limit.</p>
+        <p className="muted">Buy masters and API minutes, create API keys and set a monthly limit.</p>
       </div>
       {configured ? (
         <Dashboard />
@@ -38,27 +42,14 @@ export default function DashboardApi() {
 }
 
 function Dashboard() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
+  const { call, buy } = useAccountApi();
   const { signOut } = useClerk();
   const [note, setNote] = useState<string | null>(null);
   const [data, setData] = useState<Data | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
   const [reveal, setReveal] = useState(false);
   const [cap, setCap] = useState('');
-
-  const call = useCallback(
-    async (path: string, method = 'GET', body?: unknown) => {
-      const res = await fetch(path, {
-        method,
-        headers: { Authorization: `Bearer ${await getToken()}`, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      const json = res.status === 204 ? null : await res.json();
-      if (!res.ok) throw new Error(json?.error?.message ?? `Request failed (${res.status}).`);
-      return json;
-    },
-    [getToken],
-  );
 
   const refresh = useCallback(async () => {
     const d = (await call('/api/dashboard')) as Data;
@@ -92,8 +83,15 @@ function Dashboard() {
       {data && (
         <>
           <div className="panel">
-            <h2>Minutes</h2>
+            <h2>Studio masters</h2>
+            <p>{data.isAdmin ? 'Admin account: studio downloads are free.' : `${data.mastersLeft} left.`}</p>
+            <Packs kind="studio" onBuy={(id) => run(() => buy(id))} />
+          </div>
+
+          <div className="panel">
+            <h2>API minutes</h2>
             <p>{data.balanceMinutes} left. {data.usedThisMonthMinutes} used this month.</p>
+            <Packs kind="api" onBuy={(id) => run(() => buy(id))} />
             <div className="row">
               <label htmlFor="cap">Monthly limit</label>
               <input id="cap" type="number" min={0} max={100000} value={cap} onChange={(e) => setCap(e.target.value)} style={{ width: 140 }} />

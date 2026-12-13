@@ -43,3 +43,10 @@ Build command `npm run build`, publish directory `.next` (`netlify.toml` sets bo
 - The DSP is an approximation of ITU-R BS.1770. It is not certified; expect small differences from a certified meter.
 - Every knob is an amount from 0 (off) to 100. `memory` (Release) sets how slowly compression and limiting let go.
 - `clean` cuts 300 Hz, `bass` and `turbo` are shelves, `midFocus` is a bell, `wide` widens the sides above 120 Hz, `dynamics` compresses, `loud` soft-clips, `analog` saturates.
+
+## Payments
+
+Stripe Checkout sells studio masters and API minute packs (`lib/packs.ts`). Set `STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET`, and add a webhook endpoint at `/api/stripe/webhook` for `checkout.session.completed`
+and `checkout.session.async_payment_succeeded`. Run `supabase/migrations/0006_billing.sql` first.
+The studio renders in the browser, so its paywall can be bypassed by a skilled user; the API cannot.

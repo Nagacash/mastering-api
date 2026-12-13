@@ -1,0 +1,21 @@
+import { dashboard } from '@/lib/dashboard';
+import { ApiError } from '@/lib/errors';
+import { PACKS } from '@/lib/packs';
+import { stripe } from '@/lib/stripe';
+
+// Starts a Stripe-hosted checkout. The price comes from PACKS, never from the browser.
+export const POST = dashboard(async (req, acct) => {
+  const body = (await req.json().catch(() => null)) as { pack?: unknown } | null;
+  const pack = PACKS.find((p) => p.id === body?.pack);
+  if (!pack) throw new ApiError(422, 'validation_failed', 'Unknown pack.', `Send one of: ${PACKS.map((p) => p.id).join(', ')}.`);
+  const site = process.env.SITE_URL ?? new URL(req.url).origin;
+  const session = await stripe().checkout.sessions.create({
+    mode: 'payment',
+    client_reference_id: acct.id,
+    metadata: { account_id: acct.id, masters: String(pack.masters), minutes: String(pack.minutes) },
+    line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: pack.cents, product_data: { name: `Naga Master: ${pack.name}` } } }],
+    success_url: `${site}/dashboard/api?paid=1`,
+    cancel_url: `${site}/dashboard/api`,
+  });
+  return Response.json({ url: session.url });
+});

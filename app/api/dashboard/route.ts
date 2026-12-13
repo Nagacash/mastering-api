@@ -17,6 +17,8 @@ export const GET = dashboard(async (_req, acct) => {
     spendCapMinutes: Number(acct.monthly_spend_cap_minutes),
     usedThisMonthMinutes: await repo.usedThisMonth(acct.id),
     webhookSecret: acct.webhook_secret,
+    mastersLeft: acct.masters_left,
+    isAdmin: acct.is_admin,
     keys: keys.data,
     masters: jobs.map((j) => ({ id: j.id, status: j.status, presetId: j.presetId, billedMinutes: j.billedMinutes, createdAt: j.createdAt })),
   });

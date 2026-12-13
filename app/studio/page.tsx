@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Show, SignInButton } from '@clerk/nextjs';
 import Changes from '../components/Changes';
+import Download from '../components/Download';
 import Knob from '../components/Knob';
 import Visualizer from '../components/Visualizer';
 import Waveform from '../components/Waveform';
@@ -451,7 +452,7 @@ export default function Studio() {
         {full && (
           <div className="result" role="status">
             <p>Mastered at {fmt(full.lufs)} LUFS with a peak of {fmt(full.peak)} dB.</p>
-            <button className="key" onClick={download}>Download WAV (24-bit)</button>
+            {signInRequired ? <Download save={download} /> : <button className="key" onClick={download}>Download WAV (24-bit)</button>}
           </div>
         )}
       </section>
