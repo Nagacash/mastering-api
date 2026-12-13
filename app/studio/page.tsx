@@ -8,7 +8,7 @@ import Knob from '../components/Knob';
 import { useT } from '../components/Lang';
 import Visualizer from '../components/Visualizer';
 import Waveform from '../components/Waveform';
-import { LOUDNESS, MACRO_IDS, MACRO_INFO, MODE_TARGETS, PRESETS, resolveMacros } from '@/lib/presets';
+import { LOUDNESS, MACRO_IDS, MACRO_INFO, MODE_TARGETS, PRESETS, resolveMacros, type MacroId } from '@/lib/presets';
 import { parseWav } from '@/lib/wav';
 import type { Analysis, FromWorker, ToWorker } from '@/lib/master.worker';
 
@@ -52,6 +52,7 @@ export default function Studio() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [full, setFull] = useState<(Stats & { wav: Uint8Array }) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [help, setHelp] = useState<MacroId | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
@@ -309,7 +310,7 @@ export default function Studio() {
         if (f) void load(f);
       }}
     >
-      <section className={`stage ${dragOver ? 'over' : ''}`}>
+      <section className={`stage ${track ? '' : 'empty'} ${dragOver ? 'over' : ''}`}>
         <div className="stage-head">
           <img src="/producer.jpg" alt="" className="avatar" />
           <div>
@@ -334,7 +335,7 @@ export default function Studio() {
             />
           </label>
         </div>
-        <Visualizer analyser={playing ? analyser : null} mastered={side === 'mastered'} />
+        {track && <Visualizer analyser={playing ? analyser : null} mastered={side === 'mastered'} />}
         {error && <p className="error" role="alert">{t(error)}</p>}
       </section>
 
@@ -373,63 +374,68 @@ export default function Studio() {
         </section>
       )}
 
-      <section className="rack" aria-label={t('Sound')}>
-        <h2>{t('Loudness')}</h2>
-        <div className="levels" role="group" aria-label={t('Loudness')}>
-          {LOUDNESS.map((l) => (
-            <button key={l.label} className="level" aria-pressed={targetLufs === l.lufs} onClick={() => setTargetLufs(l.lufs)}>
-              <strong>{l.lufs}</strong>
-              <span>{t(l.label)}</span>
-              <small>{t(l.use)}</small>
-            </button>
-          ))}
-        </div>
-        <p className="muted">
-          {t('Spotify turns louder masters down to about -14 on playback. Turn off “Match loudness” to hear the full level.')}
-        </p>
-        <h2>{t('Sound')}</h2>
-        <div className="presets" role="group" aria-label={t('Style')}>
-          {PRESETS.map((p) => (
-            <button key={p.id} className="key" aria-pressed={presetId === p.id} title={t(p.description)} onClick={() => choosePreset(p.id)}>
-              {t(p.name)}
-            </button>
-          ))}
-        </div>
+      <div className="console">
+        <section className="rack" aria-label={t('Sound')}>
+          <h2>{t('Sound')}</h2>
+          <div className="presets" role="group" aria-label={t('Style')}>
+            {PRESETS.map((p) => (
+              <button key={p.id} className="key" aria-pressed={presetId === p.id} title={t(p.description)} onClick={() => choosePreset(p.id)}>
+                {t(p.name)}
+              </button>
+            ))}
+          </div>
 
-        <div className="knobs">
-          {MACRO_IDS.map((id) => (
-            <Knob
-              key={id}
-              label={t(MACRO_INFO[id].label)}
-              hint={t(MACRO_INFO[id].does)}
-              value={macros[id]}
-              resetTo={resting[id]}
-              onChange={(v) => setMacros((m) => ({ ...m, [id]: v }))}
-            />
-          ))}
-        </div>
+          <div className="knobs">
+            {MACRO_IDS.map((id) => (
+              <div key={id} onPointerEnter={() => setHelp(id)} onFocus={() => setHelp(id)}>
+                <Knob
+                  label={t(MACRO_INFO[id].label)}
+                  hint={t(MACRO_INFO[id].does)}
+                  value={macros[id]}
+                  resetTo={resting[id]}
+                  onChange={(v) => setMacros((m) => ({ ...m, [id]: v }))}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="knob-help" aria-hidden="true">
+            {help ? (
+              <>
+                <strong>{t(MACRO_INFO[help].label)}.</strong> {t(MACRO_INFO[help].does)}
+              </>
+            ) : (
+              t('Drag a knob up or down. Double-click it to return to the style’s setting.')
+            )}
+          </p>
 
-        <div className="faders">
-          <label>
-            <span>{t('Exact loudness')} <output>{targetLufs} LUFS</output></span>
-            <input type="range" min={-24} max={-6} step={0.5} value={targetLufs} onChange={(e) => setTargetLufs(Number(e.target.value))} />
-          </label>
-          <label>
-            <span>{t('Input gain')} <output>{inputGainDb > 0 ? '+' : ''}{inputGainDb} dB</output></span>
-            <input type="range" min={-12} max={12} step={0.5} value={inputGainDb} onChange={(e) => setInputGainDb(Number(e.target.value))} />
-          </label>
-        </div>
+          <div className="faders">
+            <label>
+              <span>{t('Input gain')} <output>{inputGainDb > 0 ? '+' : ''}{inputGainDb} dB</output></span>
+              <input type="range" min={-12} max={12} step={0.5} value={inputGainDb} onChange={(e) => setInputGainDb(Number(e.target.value))} />
+            </label>
+          </div>
+        </section>
 
-        <dl className="help">
-          {MACRO_IDS.map((id) => (
-            <div key={id}>
-              <dt>{t(MACRO_INFO[id].label)}</dt>
-              <dd>{t(MACRO_INFO[id].does)}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="muted">{t('Drag a knob up or down. Double-click it to return to the style’s setting.')}</p>
-      </section>
+        <section className="target" aria-label={t('Loudness')}>
+          <h2>{t('Loudness')}</h2>
+          <div className="targets" role="group" aria-label={t('Loudness')}>
+            {LOUDNESS.map((l) => (
+              <button key={l.label} aria-pressed={targetLufs === l.lufs} title={t(l.use)} onClick={() => setTargetLufs(l.lufs)}>
+                <strong>{l.lufs}</strong>
+                <span>{t(l.label)}</span>
+                <small>{t(l.use)}</small>
+              </button>
+            ))}
+          </div>
+          <div className="faders">
+            <label>
+              <span>{t('Exact loudness')} <output>{targetLufs} LUFS</output></span>
+              <input type="range" min={-24} max={-6} step={0.5} value={targetLufs} onChange={(e) => setTargetLufs(Number(e.target.value))} />
+            </label>
+          </div>
+          <p className="muted">{t('Spotify turns louder masters down to about -14 on playback. Turn off “Match loudness” to hear the full level.')}</p>
+        </section>
+      </div>
 
       <section className="export">
         {signInRequired ? (
