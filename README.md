@@ -46,7 +46,7 @@ Build command `npm run build`, publish directory `.next` (`netlify.toml` sets bo
 
 ## Payments
 
-Stripe Checkout sells studio masters and API minute packs (`lib/packs.ts`). Set `STRIPE_SECRET_KEY` and
+Stripe Checkout sells studio masters and API minute packs (`lib/packs.ts`), each with a paid invoice. Set `STRIPE_SECRET_KEY` and
 `STRIPE_WEBHOOK_SECRET`, and add a webhook endpoint at `/api/stripe/webhook` for `checkout.session.completed`
 and `checkout.session.async_payment_succeeded`. Run `supabase/migrations/0006_billing.sql` first.
 The studio renders in the browser, so its paywall can be bypassed by a skilled user; the API cannot.

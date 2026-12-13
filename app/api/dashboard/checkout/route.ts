@@ -11,6 +11,12 @@ export const POST = dashboard(async (req, acct) => {
   const site = process.env.SITE_URL ?? new URL(req.url).origin;
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
+    // Every purchase gets a paid invoice. The address and VAT ID are what an EU business needs on it.
+    invoice_creation: { enabled: true },
+    customer_creation: 'always',
+    billing_address_collection: 'required',
+    tax_id_collection: { enabled: true },
+    integration_identifier: 'naga_master_qzkvbmtr',
     client_reference_id: acct.id,
     metadata: { account_id: acct.id, masters: String(pack.masters), minutes: String(pack.minutes) },
     line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: pack.cents, product_data: { name: `Naga Master: ${pack.name}` } } }],
