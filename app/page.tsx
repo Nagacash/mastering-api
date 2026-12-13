@@ -13,7 +13,7 @@ export default function Landing() {
             Turn the knobs while your mix plays, compare it with the original, then export a 24-bit WAV at streaming or club level.
           </p>
           <div className="actions">
-            <Link className="key primary big" href="/studio">Open the studio <span className="go" aria-hidden="true">↗</span></Link>
+            <Link className="key primary big" href="/studio">Open the studio</Link>
             <Link className="key big" href="/api">Use the API</Link>
           </div>
           <ul className="chips" aria-label="Loudness choices">
