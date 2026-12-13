@@ -1,9 +1,15 @@
+import { isLang } from '@/lib/i18n';
 import { dashboard } from '@/lib/dashboard';
 import { ApiError } from '@/lib/errors';
 import { PACKS } from '@/lib/packs';
 import { stripe } from '@/lib/stripe';
 
 // Starts a Stripe-hosted checkout. The price comes from PACKS, never from the browser.
+const checkoutLocale = (req: Request) => {
+  const lang = /(?:^|;\s*)lang=(\w+)/.exec(req.headers.get('cookie') ?? '')?.[1];
+  return isLang(lang) ? lang : 'auto';
+};
+
 export const POST = dashboard(async (req, acct) => {
   const body = (await req.json().catch(() => null)) as { pack?: unknown } | null;
   const pack = PACKS.find((p) => p.id === body?.pack);
@@ -11,6 +17,7 @@ export const POST = dashboard(async (req, acct) => {
   const site = process.env.SITE_URL ?? new URL(req.url).origin;
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
+    locale: checkoutLocale(req),
     // Every purchase gets a paid invoice. The address and VAT ID are what an EU business needs on it.
     invoice_creation: { enabled: true },
     customer_creation: 'always',

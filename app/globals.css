@@ -204,3 +204,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   .stage, .deck, .rack, .panel { padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.langs { display: flex; }
+.top .langs button { min-height: 32px; padding: 4px 9px; font-size: .75rem; }
+.top .langs button + button { border-left: 0; }
+.top .langs button[aria-pressed='true'] { background: #141414; color: #fff; }

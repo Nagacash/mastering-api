@@ -5,6 +5,7 @@ import { Show, SignInButton } from '@clerk/nextjs';
 import Changes from '../components/Changes';
 import Download from '../components/Download';
 import Knob from '../components/Knob';
+import { useT } from '../components/Lang';
 import Visualizer from '../components/Visualizer';
 import Waveform from '../components/Waveform';
 import { LOUDNESS, MACRO_IDS, MACRO_INFO, MODE_TARGETS, PRESETS, resolveMacros } from '@/lib/presets';
@@ -33,6 +34,7 @@ function peaksOf(channel: Float32Array, n = 240): number[] {
 }
 
 export default function Studio() {
+  const t = useT();
   const [track, setTrack] = useState<Track | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -311,15 +313,15 @@ export default function Studio() {
         <div className="stage-head">
           <img src="/producer.jpg" alt="" className="avatar" />
           <div>
-            <h1>{track ? track.name : 'Drop your mix here'}</h1>
+            <h1>{track ? track.name : t('Drop your mix here')}</h1>
             <p className="lede">
               {track
-                ? `${clock(track.duration)}, ${(track.sampleRate / 1000).toFixed(1)} kHz, ${fmt(track.lufs)} LUFS as loaded`
-                : 'Hear it mastered while you turn the knobs. Your audio stays on this computer.'}
+                ? t('{clock}, {khz} kHz, {lufs} LUFS as loaded', { clock: clock(track.duration), khz: (track.sampleRate / 1000).toFixed(1), lufs: fmt(track.lufs) })
+                : t('Hear it mastered while you turn the knobs. Your audio stays on this computer.')}
             </p>
           </div>
           <label className={`key ${track ? '' : 'primary'}`}>
-            {loading ? `Reading ${loading}…` : track ? 'Load another track' : 'Choose a track'}
+            {loading ? t('Reading {name}…', { name: loading }) : track ? t('Load another track') : t('Choose a track')}
             <input
               type="file"
               accept="audio/*,.wav,.mp3,.flac,.m4a,.aif,.aiff"
@@ -333,11 +335,11 @@ export default function Studio() {
           </label>
         </div>
         <Visualizer analyser={playing ? analyser : null} mastered={side === 'mastered'} />
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <p className="error" role="alert">{t(error)}</p>}
       </section>
 
       {track && (
-        <section className="deck" aria-label="Preview">
+        <section className="deck" aria-label={t('Preview')}>
           <Waveform
             peaks={track.peaks}
             duration={track.duration}
@@ -348,18 +350,18 @@ export default function Studio() {
           />
           <div className="transport">
             <button className="key primary" onClick={togglePlay} disabled={!stats}>
-              {playing ? 'Pause' : 'Play preview'}
+              {playing ? t('Pause') : t('Play preview')}
             </button>
-            <div className="switch" role="group" aria-label="Compare">
-              <button aria-pressed={side === 'original'} className="a" onClick={() => chooseSide('original')}>Original</button>
-              <button aria-pressed={side === 'mastered'} className="b" onClick={() => chooseSide('mastered')}>Mastered</button>
+            <div className="switch" role="group" aria-label={t('Compare')}>
+              <button aria-pressed={side === 'original'} className="a" onClick={() => chooseSide('original')}>{t('Original')}</button>
+              <button aria-pressed={side === 'mastered'} className="b" onClick={() => chooseSide('mastered')}>{t('Mastered')}</button>
             </div>
             <label className="check">
               <input type="checkbox" checked={matched} onChange={(e) => chooseMatched(e.target.checked)} />
-              Match loudness
+              {t('Match loudness')}
             </label>
             <p className="readout" aria-live="polite">
-              {rendering || !stats ? 'Updating preview…' : `Preview ${fmt(stats.lufs)} LUFS, peak ${fmt(stats.peak)} dB`}
+              {rendering || !stats ? t('Updating preview…') : t('Preview {lufs} LUFS, peak {peak} dB', { lufs: fmt(stats.lufs), peak: fmt(stats.peak) })}
             </p>
           </div>
         </section>
@@ -371,25 +373,25 @@ export default function Studio() {
         </section>
       )}
 
-      <section className="rack" aria-label="Sound">
-        <h2>Loudness</h2>
-        <div className="levels" role="group" aria-label="Loudness">
+      <section className="rack" aria-label={t('Sound')}>
+        <h2>{t('Loudness')}</h2>
+        <div className="levels" role="group" aria-label={t('Loudness')}>
           {LOUDNESS.map((l) => (
             <button key={l.label} className="level" aria-pressed={targetLufs === l.lufs} onClick={() => setTargetLufs(l.lufs)}>
               <strong>{l.lufs}</strong>
-              <span>{l.label}</span>
-              <small>{l.use}</small>
+              <span>{t(l.label)}</span>
+              <small>{t(l.use)}</small>
             </button>
           ))}
         </div>
         <p className="muted">
-          Spotify turns louder masters down to about -14 on playback. Turn off “Match loudness” to hear the full level.
+          {t('Spotify turns louder masters down to about -14 on playback. Turn off “Match loudness” to hear the full level.')}
         </p>
-        <h2>Sound</h2>
-        <div className="presets" role="group" aria-label="Style">
+        <h2>{t('Sound')}</h2>
+        <div className="presets" role="group" aria-label={t('Style')}>
           {PRESETS.map((p) => (
-            <button key={p.id} className="key" aria-pressed={presetId === p.id} title={p.description} onClick={() => choosePreset(p.id)}>
-              {p.name}
+            <button key={p.id} className="key" aria-pressed={presetId === p.id} title={t(p.description)} onClick={() => choosePreset(p.id)}>
+              {t(p.name)}
             </button>
           ))}
         </div>
@@ -398,8 +400,8 @@ export default function Studio() {
           {MACRO_IDS.map((id) => (
             <Knob
               key={id}
-              label={MACRO_INFO[id].label}
-              hint={MACRO_INFO[id].does}
+              label={t(MACRO_INFO[id].label)}
+              hint={t(MACRO_INFO[id].does)}
               value={macros[id]}
               resetTo={resting[id]}
               onChange={(v) => setMacros((m) => ({ ...m, [id]: v }))}
@@ -409,11 +411,11 @@ export default function Studio() {
 
         <div className="faders">
           <label>
-            <span>Exact loudness <output>{targetLufs} LUFS</output></span>
+            <span>{t('Exact loudness')} <output>{targetLufs} LUFS</output></span>
             <input type="range" min={-24} max={-6} step={0.5} value={targetLufs} onChange={(e) => setTargetLufs(Number(e.target.value))} />
           </label>
           <label>
-            <span>Input gain <output>{inputGainDb > 0 ? '+' : ''}{inputGainDb} dB</output></span>
+            <span>{t('Input gain')} <output>{inputGainDb > 0 ? '+' : ''}{inputGainDb} dB</output></span>
             <input type="range" min={-12} max={12} step={0.5} value={inputGainDb} onChange={(e) => setInputGainDb(Number(e.target.value))} />
           </label>
         </div>
@@ -421,12 +423,12 @@ export default function Studio() {
         <dl className="help">
           {MACRO_IDS.map((id) => (
             <div key={id}>
-              <dt>{MACRO_INFO[id].label}</dt>
-              <dd>{MACRO_INFO[id].does}</dd>
+              <dt>{t(MACRO_INFO[id].label)}</dt>
+              <dd>{t(MACRO_INFO[id].does)}</dd>
             </div>
           ))}
         </dl>
-        <p className="muted">Drag a knob up or down. Double-click it to return to the style’s setting.</p>
+        <p className="muted">{t('Drag a knob up or down. Double-click it to return to the style’s setting.')}</p>
       </section>
 
       <section className="export">
@@ -434,25 +436,25 @@ export default function Studio() {
           <>
             <Show when="signed-in">
         <button className="key primary big" onClick={exportFull} disabled={!track || exporting}>
-          {exporting ? 'Mastering the full track…' : 'Master full track'}
+          {exporting ? t('Mastering the full track…') : t('Master full track')}
         </button>
             </Show>
             <Show when="signed-out">
               <SignInButton mode="modal">
-                <button className="key primary big">Sign in to master the full track</button>
+                <button className="key primary big">{t('Sign in to master the full track')}</button>
               </SignInButton>
             </Show>
           </>
         ) : (
         <button className="key primary big" onClick={exportFull} disabled={!track || exporting}>
-          {exporting ? 'Mastering the full track…' : 'Master full track'}
+          {exporting ? t('Mastering the full track…') : t('Master full track')}
         </button>
         )}
-        {!track && <p className="muted">Load a track first.</p>}
+        {!track && <p className="muted">{t('Load a track first.')}</p>}
         {full && (
           <div className="result" role="status">
-            <p>Mastered at {fmt(full.lufs)} LUFS with a peak of {fmt(full.peak)} dB.</p>
-            {signInRequired ? <Download save={download} /> : <button className="key" onClick={download}>Download WAV (24-bit)</button>}
+            <p>{t('Mastered at {lufs} LUFS with a peak of {peak} dB.', { lufs: fmt(full.lufs), peak: fmt(full.peak) })}</p>
+            {signInRequired ? <Download save={download} /> : <button className="key" onClick={download}>{t('Download WAV (24-bit)')}</button>}
           </div>
         )}
       </section>

@@ -1,0 +1,107 @@
+type Section = { h: string; p?: string[]; li?: [string, string][] };
+type Policy = { title: string; updated: string; intro: string; who: string; country: string; sections: Section[] };
+
+export const POLICY: Record<'en' | 'de' | 'fr', Policy> = {
+  en: {
+    title: 'Privacy Policy',
+    updated: 'Last updated: 13 December 2026',
+    intro: 'This policy explains what Naga Master collects, why, and what you can ask us to do with it.',
+    who: 'Who is responsible',
+    country: 'Germany',
+    sections: [
+      { h: 'Your songs', li: [
+        ['We keep a finished master for only 5 minutes.', 'Then it is deleted automatically, so download it straight away.'],
+        ['', 'A source file sent to the API is deleted after 30 minutes.'],
+        ['', 'In the studio your track is mastered inside your browser and is never uploaded to us.'],
+        ['', 'Your music stays yours. We do not listen to it, share it or use it to train anything.'],
+      ] },
+      { h: 'What we collect', li: [
+        ['Account:', 'your name and email address, used to sign you in.'],
+        ['Purchases:', 'what you bought and your billing details. Card data goes directly to our payment processor and is never stored on our servers.'],
+        ['Audio:', 'only what you send to the API. See “Your songs” above.'],
+        ['API records:', 'your keys (stored only as a hash), usage, job details and webhook addresses.'],
+        ['Technical data:', 'IP address, browser type and time of request, which our hosting providers log to run and protect the service.'],
+      ] },
+      { h: 'Why, and on what legal basis', p: ['We use this data to provide the service you asked for and to process your orders (Art. 6(1)(b) GDPR), to keep invoices as tax law requires (Art. 6(1)(c)), and to keep the service secure (Art. 6(1)(f)). We do not sell, trade or rent your data, and we do not use it for advertising.'] },
+      { h: 'Who processes it for us', li: [
+        ['Clerk:', 'sign-in and accounts'],
+        ['Stripe:', 'payments and invoices'],
+        ['Supabase:', 'database and temporary file storage, hosted in Ireland'],
+        ['Render:', 'website hosting, in Frankfurt'],
+      ], p: ['Some of these companies are based in the United States and may process data there under the safeguards the GDPR requires.'] },
+      { h: 'Cookies', p: ['We only use cookies and browser storage that are needed to run the site: keeping you signed in, protecting sign-in and payments from abuse, remembering your language and that you closed the cookie notice. We use no analytics or advertising cookies.'] },
+      { h: 'How long we keep it', p: ['Account data is kept while your account exists. Invoices and purchase records are kept for as long as German tax law requires.'] },
+      { h: 'Your rights', p: ['You can ask for access to your data, correction, deletion, restriction or a copy you can take elsewhere, and you can object to processing based on legitimate interests. Write to the address above. You can also complain to a data protection authority, such as the Hamburg Commissioner for Data Protection and Freedom of Information.'] },
+      { h: 'Children', p: ['The service is not intended for children under 13 and we do not knowingly collect their data.'] },
+      { h: 'Changes', p: ['We may update this policy. The current version is always on this page.'] },
+    ],
+  },
+  de: {
+    title: 'Datenschutzerklärung',
+    updated: 'Stand: 13. Dezember 2026',
+    intro: 'Hier steht, welche Daten Naga Master erhebt, wozu, und was du von uns verlangen kannst.',
+    who: 'Verantwortlich',
+    country: 'Deutschland',
+    sections: [
+      { h: 'Deine Songs', li: [
+        ['Einen fertigen Master speichern wir nur 5 Minuten.', 'Danach wird er automatisch gelöscht, lade ihn also gleich herunter.'],
+        ['', 'Eine an die API gesendete Quelldatei wird nach 30 Minuten gelöscht.'],
+        ['', 'Im Studio wird dein Track in deinem Browser gemastert und nie zu uns hochgeladen.'],
+        ['', 'Deine Musik gehört dir. Wir hören sie nicht an, geben sie nicht weiter und trainieren nichts damit.'],
+      ] },
+      { h: 'Welche Daten wir erheben', li: [
+        ['Konto:', 'Name und E-Mail-Adresse, für die Anmeldung.'],
+        ['Käufe:', 'was du gekauft hast und deine Rechnungsdaten. Kartendaten gehen direkt an unseren Zahlungsdienstleister und werden nie auf unseren Servern gespeichert.'],
+        ['Audio:', 'nur, was du an die API sendest. Siehe „Deine Songs“ oben.'],
+        ['API-Daten:', 'deine Schlüssel (nur als Hash gespeichert), Verbrauch, Auftragsdaten und Webhook-Adressen.'],
+        ['Technische Daten:', 'IP-Adresse, Browsertyp und Zeitpunkt der Anfrage. Unsere Hoster protokollieren sie, um den Dienst zu betreiben und zu schützen.'],
+      ] },
+      { h: 'Zwecke und Rechtsgrundlagen', p: ['Wir verwenden die Daten, um den gewünschten Dienst zu erbringen und deine Bestellungen abzuwickeln (Art. 6 Abs. 1 lit. b DSGVO), um Rechnungen nach Steuerrecht aufzubewahren (Art. 6 Abs. 1 lit. c) und um den Dienst zu schützen (Art. 6 Abs. 1 lit. f). Wir verkaufen, tauschen oder vermieten deine Daten nicht und nutzen sie nicht für Werbung.'] },
+      { h: 'Auftragsverarbeiter', li: [
+        ['Clerk:', 'Anmeldung und Konten'],
+        ['Stripe:', 'Zahlungen und Rechnungen'],
+        ['Supabase:', 'Datenbank und vorübergehender Dateispeicher, gehostet in Irland'],
+        ['Render:', 'Hosting der Website, in Frankfurt'],
+      ], p: ['Einige dieser Unternehmen sitzen in den USA und verarbeiten Daten dort gegebenenfalls unter den Garantien, die die DSGVO verlangt.'] },
+      { h: 'Cookies', p: ['Wir verwenden nur Cookies und Browserspeicher, die für den Betrieb der Seite nötig sind: damit du angemeldet bleibst, Anmeldung und Zahlung vor Missbrauch geschützt sind und wir uns deine Sprache und den geschlossenen Cookie-Hinweis merken. Analyse- oder Werbe-Cookies setzen wir nicht ein.'] },
+      { h: 'Speicherdauer', p: ['Kontodaten speichern wir, solange dein Konto besteht. Rechnungen und Kaufbelege bewahren wir so lange auf, wie es das deutsche Steuerrecht verlangt.'] },
+      { h: 'Deine Rechte', p: ['Du kannst Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung oder eine übertragbare Kopie deiner Daten verlangen und einer Verarbeitung auf Grundlage berechtigter Interessen widersprechen. Schreib an die Adresse oben. Du kannst dich auch bei einer Datenschutzaufsicht beschweren, etwa beim Hamburgischen Beauftragten für Datenschutz und Informationsfreiheit.'] },
+      { h: 'Kinder', p: ['Der Dienst richtet sich nicht an Kinder unter 13 Jahren, und wir erheben wissentlich keine Daten von ihnen.'] },
+      { h: 'Änderungen', p: ['Wir können diese Erklärung ändern. Die aktuelle Fassung steht immer auf dieser Seite.'] },
+    ],
+  },
+  fr: {
+    title: 'Politique de confidentialité',
+    updated: 'Dernière mise à jour : 13 décembre 2026',
+    intro: 'Cette page indique quelles données Naga Master collecte, pourquoi, et ce que vous pouvez nous demander.',
+    who: 'Responsable du traitement',
+    country: 'Allemagne',
+    sections: [
+      { h: 'Vos morceaux', li: [
+        ['Un master terminé n’est conservé que 5 minutes.', 'Il est ensuite supprimé automatiquement, téléchargez-le donc tout de suite.'],
+        ['', 'Un fichier source envoyé à l’API est supprimé au bout de 30 minutes.'],
+        ['', 'Dans le studio, votre titre est masterisé dans votre navigateur et n’est jamais envoyé chez nous.'],
+        ['', 'Votre musique reste la vôtre. Nous ne l’écoutons pas, ne la partageons pas et ne l’utilisons pour aucun entraînement.'],
+      ] },
+      { h: 'Données collectées', li: [
+        ['Compte :', 'votre nom et votre adresse e-mail, pour la connexion.'],
+        ['Achats :', 'ce que vous avez acheté et vos informations de facturation. Les données de carte vont directement à notre prestataire de paiement et ne sont jamais stockées sur nos serveurs.'],
+        ['Audio :', 'uniquement ce que vous envoyez à l’API. Voir « Vos morceaux » ci-dessus.'],
+        ['Données API :', 'vos clés (stockées uniquement sous forme d’empreinte), la consommation, les tâches et les adresses de webhook.'],
+        ['Données techniques :', 'adresse IP, type de navigateur et heure de la requête, journalisés par nos hébergeurs pour exploiter et protéger le service.'],
+      ] },
+      { h: 'Finalités et bases légales', p: ['Ces données servent à fournir le service demandé et à traiter vos commandes (art. 6, par. 1, point b du RGPD), à conserver les factures comme l’exige le droit fiscal (point c) et à sécuriser le service (point f). Nous ne vendons, n’échangeons ni ne louons vos données et ne les utilisons pas à des fins publicitaires.'] },
+      { h: 'Sous-traitants', li: [
+        ['Clerk :', 'connexion et comptes'],
+        ['Stripe :', 'paiements et factures'],
+        ['Supabase :', 'base de données et stockage temporaire des fichiers, hébergés en Irlande'],
+        ['Render :', 'hébergement du site, à Francfort'],
+      ], p: ['Certaines de ces entreprises sont établies aux États-Unis et peuvent y traiter des données avec les garanties exigées par le RGPD.'] },
+      { h: 'Cookies', p: ['Nous n’utilisons que les cookies et le stockage du navigateur nécessaires au site : vous garder connecté, protéger la connexion et le paiement contre les abus, retenir votre langue et la fermeture du bandeau. Aucun cookie d’analyse ni de publicité.'] },
+      { h: 'Durée de conservation', p: ['Les données de compte sont conservées tant que le compte existe. Les factures et justificatifs d’achat sont conservés aussi longtemps que l’exige le droit fiscal allemand.'] },
+      { h: 'Vos droits', p: ['Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement ou une copie transférable, et vous opposer à un traitement fondé sur l’intérêt légitime. Écrivez à l’adresse ci-dessus. Vous pouvez aussi saisir une autorité de protection des données, par exemple le commissaire de Hambourg à la protection des données et à la liberté d’information.'] },
+      { h: 'Enfants', p: ['Le service ne s’adresse pas aux enfants de moins de 13 ans et nous ne collectons pas sciemment leurs données.'] },
+      { h: 'Modifications', p: ['Cette politique peut évoluer. La version en vigueur se trouve toujours sur cette page.'] },
+    ],
+  },
+};

@@ -30,7 +30,7 @@ export const LOUDNESS = [
 ] as const;
 
 export const MACRO_INFO: Record<MacroId, { label: string; does: string }> = {
-  balance: { label: 'Auto tone', does: 'Listens to your mix and evens out too much or too little in six bands.' },
+  balance: { label: 'Auto tone', does: 'Measures your mix in six bands and evens out what sticks out or is missing.' },
   clean: { label: 'Clean', does: 'Cuts muddy low mids around 300 Hz, up to 8 dB.' },
   bass: { label: 'Bass', does: 'Lifts everything below 110 Hz, up to 10 dB.' },
   loud: { label: 'Loud', does: 'Clips peaks for a denser, harder sound.' },

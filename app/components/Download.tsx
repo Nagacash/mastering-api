@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from './Lang';
 import { SignInButton } from '@clerk/nextjs';
 import { useCallback, useEffect, useState } from 'react';
 import type { PackId } from '@/lib/packs';
@@ -8,6 +9,7 @@ import { useAccountApi } from './useAccountApi';
 
 // Charges one master the first time this render is downloaded. Downloading it again is free.
 export default function Download({ save }: { save: () => void }) {
+  const t = useT();
   const { call, buy, isSignedIn } = useAccountApi();
   const [left, setLeft] = useState<number | null>(null);
   const [admin, setAdmin] = useState(false);
@@ -33,7 +35,7 @@ export default function Download({ save }: { save: () => void }) {
   if (!isSignedIn) {
     return (
       <SignInButton mode="modal">
-        <button className="key primary">Sign in to download</button>
+        <button className="key primary">{t('Sign in to download')}</button>
       </SignInButton>
     );
   }
@@ -61,14 +63,14 @@ export default function Download({ save }: { save: () => void }) {
   return (
     <div className="pay">
       {canDownload ? (
-        <button className="key primary" disabled={busy} onClick={download}>Download WAV (24-bit)</button>
+        <button className="key primary" disabled={busy} onClick={download}>{t('Download WAV (24-bit)')}</button>
       ) : (
         left !== null && <Packs kind="studio" onBuy={onBuy} />
       )}
       <p className="muted">
-        {admin ? 'Admin account: downloads are free.' : paid ? 'This master is paid for.' : left === null ? '' : `${left} left. A download uses 1; changing a setting makes a new master.`}
+        {admin ? t('Admin account: downloads are free.') : paid ? t('This master is paid for.') : left === null ? '' : t('{left} left. A download uses 1; changing a setting makes a new master.', { left })}
       </p>
-      {note && <p className="error" role="alert">{note}</p>}
+      {note && <p className="error" role="alert">{t(note)}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from './Lang';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -12,12 +13,13 @@ const LINKS = [
 
 export default function Nav() {
   const path = usePathname();
+  const t = useT();
   return (
     <nav aria-label="Main">
       {LINKS.map((l) => (
         <Link key={l.href} href={l.href} aria-current={path === l.href ? 'page' : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={l.icon} /></svg>
-          <span>{l.label}</span>
+          <span>{t(l.label)}</span>
         </Link>
       ))}
     </nav>

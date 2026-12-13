@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useT } from '../components/Lang';
 import { MODE_TARGETS, PRESETS, type Mode } from '@/lib/presets';
 import { buildSnippets, ERROR_TABLE, type Flow } from '@/lib/snippets';
 
 export default function ApiQuickstart() {
+  const t = useT();
   const [presetId, setPresetId] = useState(PRESETS[0].id);
   const [mode, setMode] = useState<Mode>('song');
   const [targetLufs, setTargetLufs] = useState<number>(MODE_TARGETS.song);
@@ -21,12 +23,12 @@ export default function ApiQuickstart() {
   return (
     <div className="grid">
       <div>
-        <h1>API Quickstart</h1>
-        <p className="muted">Keys are server-side only. Requests from a browser (with an Origin header) get 403.</p>
+        <h1>{t('API Quickstart')}</h1>
+        <p className="muted">{t('Keys are server-side only. Requests from a browser (with an Origin header) get 403.')}</p>
       </div>
 
       <div className="panel">
-        <h2>1. Preset</h2>
+        <h2>{t('1. Preset')}</h2>
         <div className="badges">
           {PRESETS.map((p) => (
             <button key={p.id} className={`badge ${presetId === p.id ? 'on' : ''}`} onClick={() => setPresetId(p.id)}>
@@ -34,30 +36,30 @@ export default function ApiQuickstart() {
             </button>
           ))}
         </div>
-        <p className="muted" style={{ marginTop: 10 }}>{PRESETS.find((p) => p.id === presetId)?.description}</p>
+        <p className="muted" style={{ marginTop: 10 }}>{t(PRESETS.find((p) => p.id === presetId)?.description ?? '')}</p>
       </div>
 
       <div className="grid grid-2">
         <div className="panel">
-          <h2>2. Mode and loudness</h2>
-          <label htmlFor="mode">Mode</label>
+          <h2>{t('2. Mode and loudness')}</h2>
+          <label htmlFor="mode">{t('Mode')}</label>
           <select id="mode" value={mode} onChange={(e) => { const m = e.target.value as Mode; setMode(m); setTargetLufs(MODE_TARGETS[m]); }}>
             <option value="song">song</option>
             <option value="podcast">podcast (-16 LUFS)</option>
             <option value="film">film (-24 LUFS)</option>
           </select>
-          <label htmlFor="lufs">Target LUFS (-24 to -2)</label>
+          <label htmlFor="lufs">{t('Target LUFS (-24 to -2)')}</label>
           <input id="lufs" type="number" min={-24} max={-2} step={0.5} value={targetLufs}
             onChange={(e) => setTargetLufs(Number(e.target.value))} />
         </div>
         <div className="panel">
-          <h2>3. Upload workflow</h2>
+          <h2>{t('3. Upload workflow')}</h2>
           <div className="row">
-            <button className={`ghost ${flow === 'multipart' ? 'active' : ''}`} onClick={() => setFlow('multipart')}>One-step (≤ 4 MB)</button>
-            <button className={`ghost ${flow === 'upload' ? 'active' : ''}`} onClick={() => setFlow('upload')}>Large file (≤ 50 MB)</button>
+            <button className={`ghost ${flow === 'multipart' ? 'active' : ''}`} onClick={() => setFlow('multipart')}>{t('One-step (≤ 4 MB)')}</button>
+            <button className={`ghost ${flow === 'upload' ? 'active' : ''}`} onClick={() => setFlow('upload')}>{t('Large file (≤ 50 MB)')}</button>
           </div>
           <p className="muted" style={{ marginTop: 10, fontSize: '.85rem' }}>
-            Large files go straight to storage: ask <code>POST /api/v1/uploads</code> for a signed URL.
+            {t('Large files go straight to storage: ask POST /api/v1/uploads for a signed URL.')}
           </p>
         </div>
       </div>
@@ -74,21 +76,21 @@ export default function ApiQuickstart() {
       </div>
 
       <div className="panel">
-        <h2>Errors</h2>
+        <h2>{t('Errors')}</h2>
         <p className="muted" style={{ fontSize: '.85rem' }}>
-          Every error returns <code>{'{ error: { code, message, hint, docs } }'}</code>.
+          {t('Every error returns')} <code>{'{ error: { code, message, hint, docs } }'}</code>.
         </p>
         <table id="errors">
           <thead>
-            <tr><th>Code</th><th>HTTP</th><th>Meaning</th><th>Fix</th></tr>
+            <tr><th>{t('Code')}</th><th>{t('HTTP')}</th><th>{t('Meaning')}</th><th>{t('Fix')}</th></tr>
           </thead>
           <tbody>
             {ERROR_TABLE.map((e) => (
               <tr key={e.code}>
                 <td><code>{e.code}</code></td>
                 <td>{e.status}</td>
-                <td>{e.meaning}</td>
-                <td>{e.fix}</td>
+                <td>{t(e.meaning)}</td>
+                <td>{t(e.fix)}</td>
               </tr>
             ))}
           </tbody>
@@ -96,16 +98,16 @@ export default function ApiQuickstart() {
       </div>
 
       <div className="panel">
-        <h2>Endpoints</h2>
+        <h2>{t('Endpoints')}</h2>
         <table>
           <tbody>
-            <tr><td><code>GET /api/v1/presets</code></td><td>Public preset list</td></tr>
-            <tr><td><code>GET /api/v1/quote?seconds=</code></td><td>Billed minutes for a length</td></tr>
-            <tr><td><code>GET /api/v1/account</code></td><td>Balance, cap, usage</td></tr>
-            <tr><td><code>POST /api/v1/uploads</code></td><td>Signed upload URL</td></tr>
-            <tr><td><code>POST /api/v1/masters</code></td><td>Create job (202)</td></tr>
-            <tr><td><code>GET /api/v1/masters</code> / <code>/:id</code></td><td>List or poll (download kept for 5 minutes)</td></tr>
-            <tr><td><code>GET /api/v1/openapi.json</code></td><td>OpenAPI 3.1 spec</td></tr>
+            <tr><td><code>GET /api/v1/presets</code></td><td>{t('Public preset list')}</td></tr>
+            <tr><td><code>GET /api/v1/quote?seconds=</code></td><td>{t('Billed minutes for a length')}</td></tr>
+            <tr><td><code>GET /api/v1/account</code></td><td>{t('Balance, cap, usage')}</td></tr>
+            <tr><td><code>POST /api/v1/uploads</code></td><td>{t('Signed upload URL')}</td></tr>
+            <tr><td><code>POST /api/v1/masters</code></td><td>{t('Create job (202)')}</td></tr>
+            <tr><td><code>GET /api/v1/masters</code> / <code>/:id</code></td><td>{t('List or poll (download kept for 5 minutes)')}</td></tr>
+            <tr><td><code>GET /api/v1/openapi.json</code></td><td>{t('OpenAPI 3.1 spec')}</td></tr>
           </tbody>
         </table>
       </div>

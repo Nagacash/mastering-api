@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from './Lang';
 import { useRef } from 'react';
 
 const R = 30;
@@ -15,6 +16,7 @@ type Props = {
 
 // Rotary control: drag up or down, arrow keys, double-click to return to the preset value.
 export default function Knob({ label, hint, value, resetTo, onChange }: Props) {
+  const t = useT();
   const drag = useRef<{ y: number; value: number } | null>(null);
   const set = (v: number) => onChange(Math.round(Math.min(100, Math.max(0, v))));
 
@@ -58,7 +60,7 @@ export default function Knob({ label, hint, value, resetTo, onChange }: Props) {
         <span className="cap" style={{ transform: `rotate(${value * 2.7 - 135}deg)` }} />
       </div>
       <span className="knob-label">{label}</span>
-      <span className="knob-value">{value === 0 ? 'Off' : value}</span>
+      <span className="knob-value">{value === 0 ? t('Off') : value}</span>
     </div>
   );
 }
